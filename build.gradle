@@ -1,0 +1,193 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '6.0.54'
+    id 'org.spongepowered.mixin' version '0.7.38'
+}
+
+version = mod_version
+group = 'art.arcane.auramtechprogression'
+base.archivesName = mod_name
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+jarJar.enable()
+
+minecraft {
+    mappings channel: 'official', version: minecraft_version
+}
+
+mixin {
+    add sourceSets.main, 'auramtechprogression.refmap.json'
+    config 'mixins.auramtechprogression.json'
+}
+
+repositories {
+    ivy {
+        name = 'AuramProgression'
+        url = 'https://github.com/AuramMods/AuramProgression/releases/download'
+        patternLayout { artifact 'v[revision]/[artifact]-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'AuramProgression' }
+    }
+    ivy {
+        name = 'AuramInterface'
+        url = 'https://github.com/AuramMods/AuramInterface/releases/download'
+        patternLayout { artifact 'v[revision]/[artifact]-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'AuramInterface' }
+    }
+    ivy {
+        name = 'AuramAtmos'
+        url = 'https://github.com/AuramMods/AuramAtmos/releases/download'
+        patternLayout { artifact 'v[revision]/[artifact]-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'AuramAtmos' }
+    }
+    ivy {
+        name = 'Auram pack pinned mods'
+        url = 'https://raw.githubusercontent.com/AuramMods/Auram'
+        patternLayout {
+            artifact '[revision]/minecraft/mods/[artifact].[ext]'
+        }
+        metadataSources { artifact() }
+        content {
+            includeModule 'auram.pack', 'AuramAdapt-3.0.14'
+        }
+    }
+    maven {
+        url = 'https://maven.ftb.dev/releases'
+        content { includeGroup 'dev.ftb.mods' }
+    }
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+    maven {
+        url = 'https://www.cursemaven.com'
+        content { includeGroup 'curse.maven' }
+    }
+    maven {
+        url = 'https://maven.createmod.net'
+        content { includeGroup 'net.createmod.ponder' }
+    }
+    ivy {
+        name = 'NuclearCraft Overhauled Forge releases'
+        url = 'https://github.com/AuramMods/NuclearCraft/releases/download'
+        patternLayout {
+            artifact 'v[revision]/nuclearcraft-1.20.1-[revision].[ext]'
+        }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'nuclearcraft' }
+    }
+    ivy {
+        name = 'qCraft Reimagined Forge releases'
+        url = 'https://github.com/AuramMods/qcraft/releases/download'
+        patternLayout { artifact 'v[revision]/qcraft-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'qcraft' }
+    }
+    ivy {
+        name = 'Satiscraftory Forge releases'
+        url = 'https://github.com/AuramMods/Satiscraftory/releases/download'
+        patternLayout { artifact 'v[revision]/satiscraftory-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'satiscraftory' }
+    }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    implementation(fg.deobf("auram.releases:AuramProgression:${progression_version}") { transitive = false })
+    implementation(fg.deobf("auram.releases:AuramInterface:${interface_version}") { transitive = false })
+    implementation(fg.deobf("auram.releases:AuramAtmos:${atmos_version}") { transitive = false })
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    compileOnly(annotationProcessor('io.github.llamalad7:mixinextras-common:0.5.0'))
+    implementation(jarJar('io.github.llamalad7:mixinextras-forge:0.5.0')) {
+        jarJar.ranged(it, '[0.5.0,)')
+    }
+
+    def localAdapt = findProperty('auramAdaptJar')
+    if (localAdapt) {
+        compileOnly files(localAdapt)
+        testImplementation files(localAdapt)
+    } else {
+        def adaptForge = 'auram.pack:AuramAdapt-3.0.14:7d4c6cdde963b8209a232c786045c511b8fec216'
+        compileOnly(adaptForge) { transitive = false }
+        testImplementation(adaptForge) { transitive = false }
+    }
+    compileOnly(fg.deobf('maven.modrinth:toms-storage:XELeoPjZ') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:industrial-foregoing:4dYJmLsJ') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:titanium:8krhHkrZ') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:create:8amzvn9x') { transitive = false })
+    compileOnly(fg.deobf('net.createmod.ponder:Ponder-Forge-1.20.1:1.0.91') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:codechicken-lib:pxajg7Ob') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:brandons-core:qFTHdrDH') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:draconic-evolution:YR33MHbk') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:cyclops-core:bZO776yV') { transitive = false })
+    compileOnly(fg.deobf('curse.maven:common-capabilities-247007:7229322') { transitive = false })
+    compileOnly(fg.deobf('auram.releases:qcraft:1.2.3') { transitive = false })
+    compileOnly(fg.deobf('auram.releases:satiscraftory:1.1.5') { transitive = false })
+    compileOnly(fg.deobf('curse.maven:extreme-reactors-250277:7344727') { transitive = false })
+    compileOnly('curse.maven:thermal-dynamics-227443:5372747') { transitive = false }
+    compileOnly(fg.deobf('curse.maven:zerocore-247921:7344725') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:immersiveengineering:WUzj4tgJ') { transitive = false })
+    compileOnly(fg.deobf('curse.maven:refined-storage-243076:4844585') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:ae2:7KVs6HMQ') { transitive = false })
+    compileOnly(fg.deobf('auram.releases:nuclearcraft:2o.9.7-forge') { transitive = false })
+    compileOnly(fg.deobf('curse.maven:pneumaticcraft-repressurized-281849:7307654') { transitive = false })
+    compileOnly(fg.deobf('curse.maven:integrated-dynamics-236307:7473316') { transitive = false })
+    compileOnly(fg.deobf('curse.maven:integrated-crafting-287357:7473345') { transitive = false })
+    compileOnly(fg.deobf('curse.maven:integrated-terminals-295910:7473410') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:psi:PVwCHaWy') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:project-red-core:jhpBRUqn') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:project-red-expansion:mUZSrnRK') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:project-red-fabrication:CDc9EZEc') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:project-red-illumination:gY5ES9Az') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:project-red-integration:FY2tuztw') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:project-red-transmission:Gxifp83B') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:cb-multipart:RKOPiW1p') { transitive = false })
+    def ftbLibrary = 'dev.ftb.mods:ftb-library-forge:2001.2.12'
+    compileOnly(fg.deobf(ftbLibrary) { transitive = false })
+    testImplementation(fg.deobf(ftbLibrary) { transitive = false })
+    compileOnly(fg.deobf('dev.ftb.mods:ftb-teams-forge:2001.3.1') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:architectury-api:1MKTLiiG') { transitive = false })
+    compileOnly(fg.deobf('dev.ftb.mods:ftb-quests-forge:2001.4.17') { transitive = false })
+    compileOnly fg.deobf("curse.maven:projecte-226410:4901949")
+    compileOnly fg.deobf('curse.maven:tinkers-construct-74072:7449219')
+    compileOnly fg.deobf('curse.maven:mantle-74924:7414488')
+    compileOnly fg.deobf('maven.modrinth:mekanism:uxe1WQp4')
+
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.named('processResources', ProcessResources) {
+    def properties = [mod_id: mod_id, mod_name: mod_name, mod_version: mod_version, progression_version: progression_version, interface_version: interface_version, atmos_version: atmos_version]
+    inputs.properties properties
+    filesMatching('META-INF/mods.toml') { expand properties }
+}
+
+tasks.named('compileJava', JavaCompile) {
+    options.incremental = false
+    options.encoding = 'UTF-8'
+    outputs.file(layout.buildDirectory.file('tmp/compileJava/compileJava-refmap.json'))
+    outputs.file(layout.buildDirectory.file('tmp/compileJava/compileJava-mappings.tsrg'))
+}
+
+tasks.named('jar', Jar) {
+    archiveClassifier = 'slim'
+    manifest.attributes('Implementation-Title': mod_name, 'Implementation-Version': mod_version,
+            'MixinConfigs': 'mixins.auramtechprogression.json')
+    finalizedBy 'reobfJar'
+}
+
+tasks.named('jarJar') {
+    archiveClassifier = ''
+    manifest.from(tasks.jar.manifest)
+    finalizedBy 'reobfJarJar'
+}
+
+reobf {
+    jarJar {
+        extraMappings.from layout.buildDirectory.file('tmp/compileJava/compileJava-mappings.tsrg')
+    }
+}
+
+tasks.named('assemble') { dependsOn 'reobfJarJar' }
