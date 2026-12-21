@@ -1,6 +1,7 @@
 package art.arcane.auramtechprogression.mixin.quantum;
 
 import art.arcane.auramtechprogression.compat.quantum.QuantumProgress;
+import art.arcane.auramtechprogression.compat.quantum.QuantumControls;
 import com.acikek.qcraft.block.qblock.QBlock;
 import com.acikek.qcraft.world.QBlockTickListener;
 import com.acikek.qcraft.world.state.QBlockData;
@@ -16,6 +17,12 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(value = QBlockTickListener.class, remap = false)
 abstract class AutomatedObservationMixin {
+    @WrapOperation(method = "observeWorld", at = @At(value = "INVOKE",
+            target = "Lcom/acikek/qcraft/world/state/QBlockData;unobserve(Lcom/acikek/qcraft/world/state/location/QBlockLocation;Lnet/minecraft/server/level/ServerLevel;)V"), require = 2)
+    private static void auram$hold(QBlockData data, QBlockLocation location, ServerLevel level, Operation<Void> original) {
+        if (!QuantumControls.held(level, location)) original.call(data, location, level);
+    }
+
     @WrapOperation(method = "observeWorld", at = @At(value = "INVOKE",
             target = "Lcom/acikek/qcraft/world/state/QBlockData;observe(Lcom/acikek/qcraft/world/state/location/QBlockLocation;Lnet/minecraft/server/level/ServerLevel;Lcom/acikek/qcraft/block/qblock/QBlock$Face;Lcom/acikek/qcraft/block/qblock/QBlock$Observation;Lnet/minecraft/world/entity/player/Player;)V"))
     private static void auram$recordOwnedObserver(QBlockData data, QBlockLocation location, ServerLevel level,

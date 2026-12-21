@@ -11,12 +11,19 @@ import art.arcane.adapt.api.text.MessageBundle;
 import art.arcane.adapt.mod.platform.entity.ModPlayerRef;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.value.Id;
+import art.arcane.adapt.platform.value.Loc;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
+import art.arcane.auram.compat.adapt.LegacyUnlocks;
+import dev.ftb.mods.ftbchunks.api.FTBChunksAPI;
+import dev.ftb.mods.ftbchunks.api.Protection;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.fml.ModList;
 
 public final class DraconicAdaptations {
     private static final Id SKILL = Id.parse(DraconicProgress.SKILL.toString());
@@ -24,42 +31,59 @@ public final class DraconicAdaptations {
     private DraconicAdaptations() {}
 
     public enum Perk {
-        FUSION("fusion_timing", "Fusion Timing", "crafting_core", "fusion/paid",
-                "Complete a manual fusion. Your subsequent crafts spend less time in the final fusion phase.",
-                "%d%% shorter final fusion phase", 20, 36, 50),
-        LINK("efficient_link", "Efficient Link", "item_wyvern_energy_link", "energy/link_charge",
-                "Charge equipment through an installed Energy Link. Your personal links then need less OP to stay connected.",
-                "%d%% less OP for link maintenance", 16, 30, 44),
-        BOW("efficient_release", "Efficient Release", "wyvern_bow", "tool/bow",
-                "Fire a paid shot with a modular bow. Future shots use less OP.",
-                "%d%% lower bow OP use", 16, 30, 44),
-        SHIELD("shield_recovery", "Shield Recovery", "item_wyvern_shield_control", "tool/shield",
-                "Take a hit to an equipped modular shield and let its charge begin recovering. Future shield recovery starts sooner.",
-                "%d%% shorter shield recharge cooldown", 16, 30, 44),
-        PEARL("pearl_reserve", "Pearl Reserve", "advanced_dislocator", "transport/blink",
-                "Blink with a fueled Advanced Dislocator. Future blink pearls give you more jumps.",
-                "+%d blinks per newly spent pearl", 1, 2, 3);
+        FUSION("fusion_timing", "Fusion Memory", "crafting_core", "fusion/paid", "Finish a fusion.",
+                "Save two layouts per session. Light the injectors for the selected job.",
+                "Tap the core with paper to save or a torch to show. Use a stick to switch.",
+                "Tap with a hopper to fill from your pack by tier.",
+                "Tap with a clock to queue both jobs for up to 10 minutes. Stay under 16 blocks away and take each result. Tap again to cancel.",
+                "Uses your ingredients and normal fusion power. No cooldown."),
+        LINK("efficient_link", "Lifeline", "item_wyvern_energy_link", "energy/link_charge", "Charge gear through an Energy Link.",
+                "Beam OP to a machine for 15 seconds.",
+                "Tap the machine with a linked tool. Keep holding it within 12 blocks.",
+                "Hold redstone offhand to follow a nearby player who stays crouched in sight.",
+                "Hold a torch offhand to charge your gear and visible crouching players' gear within six blocks of the spot.",
+                "Up to 2,000 OP per tick per player or machine. Tap again to stop."),
+        BOW("efficient_release", "Dragon's Eye", "wyvern_bow", "tool/bow", "Fire a modular bow.",
+                "Hang a shot up to six blocks ahead. It fires at a passing monster.",
+                "Sneak and shoot a modular bow with string offhand.",
+                "Sneak and hit a monster with the bow to aim the shot.",
+                "Sneak and shoot with a tripwire hook offhand to hang 2 to 6 shots, up to 24 blocks apart. A monster crossing the line fires them all.",
+                "Normal shot cost. Shots wait 30 seconds, then fly on."),
+        SHIELD("shield_recovery", "Impact Battery", "item_wyvern_shield_control", "tool/shield", "Let your shield recover after a hit.",
+                "Save the last blocked hit for a blast within six blocks.",
+                "Tap the ground with redstone dust.",
+                "Shoot a modular bow while sneaking with dust offhand to add the hit to your shot.",
+                "Tap with a redstone block for a six-block dome. Each point stops one incoming shot for up to 10 seconds.",
+                "One worn or held item must supply 1,000 OP per point, up to 40 points. No cooldown."),
+        PEARL("pearl_reserve", "Return Rift", "advanced_dislocator", "transport/blink", "Blink with an Advanced Dislocator.",
+                "Return to your starting point within five seconds.",
+                "Tap a block with the Dislocator within four blocks of where you landed.",
+                "Hold a hopper offhand to fetch a dropped item at the start.",
+                "Tap with a pearl offhand to extend the rift to 15 seconds. Tap again to return. A companion at your landing spot can then tap with a pearl to follow.",
+                "Normal blink cost. Extending the rift spends one extra stored pearl. No cooldown.");
 
         private final Id id;
         private final String name;
         private final Id item;
         private final String proof;
         private final String description;
-        private final String lore;
-        private final int[] benefits;
+        private final String unlock;
+        private final String control;
+        private final String second;
+        private final String third;
+        private final String cost;
 
-        Perk(String path, String name, String item, String proof, String description, String lore, int... benefits) {
+        Perk(String path, String name, String item, String proof, String unlock, String description, String control, String second, String third, String cost) {
             id = Id.of("auram", "draconic/" + path);
             this.name = name;
             this.item = Id.of("draconicevolution", item);
             this.proof = proof;
             this.description = description;
-            this.lore = lore;
-            this.benefits = benefits;
-        }
-
-        private int atRank(int rank) {
-            return rank <= 0 ? 0 : benefits[Math.min(rank, benefits.length) - 1];
+            this.unlock = "Unlock: " + unlock;
+            this.control = control;
+            this.second = second;
+            this.third = third;
+            this.cost = cost;
         }
     }
 
@@ -75,18 +99,40 @@ public final class DraconicAdaptations {
         registrar.listener(new Unlocks());
     }
 
-    public static int benefit(LivingEntity actor, Perk perk) {
-        if (!(actor instanceof ServerPlayer player) || !GameplaySkillXp.eligible(player)
-                || !DraconicProgress.has(player, perk.proof)) return 0;
+    public static int benefit(Player actor, Perk perk) {
+        if (!(actor instanceof ServerPlayer player) || !player.isAlive()
+                || !GameplaySkillXp.eligible(player) || !available(player, perk)) return 0;
         var profile = AuramAdapt.profile(player);
         if (profile == null || !AuramSkills.permits(profile, SKILL)) return 0;
-        return AdaptApi.content().adaptation(perk.id)
-                .map(adaptation -> perk.atRank(adaptation.getActiveLevel(profile.player()))).orElse(0);
+        return AdaptApi.content().adaptation(perk.id).map(adaptation -> {
+            int active = adaptation.getActiveLevel(profile.player());
+            return Math.min(3, Math.min(active, profile.skill(SKILL).adaptations().getOrDefault(perk.id, 0)));
+        }).orElse(0);
     }
 
-    public static long reduced(long original, int percent) {
-        return original <= 0 || percent <= 0 ? original
-                : Math.max(1L, original - (original / 100 * percent + original % 100 * percent / 100));
+    private static boolean available(ServerPlayer player, Perk perk) {
+        return LegacyUnlocks.eligible(player, perk.id, DraconicProgress.has(player, perk.proof));
+    }
+
+    static boolean access(ServerPlayer player, Perk perk, BlockPos pos) {
+        if (!player.blockPosition().closerThan(pos, 64)) return false;
+        var adaptation = AdaptApi.content().adaptation(perk.id).orElseThrow();
+        var profile = AuramAdapt.profile(player);
+        if (profile == null) return false;
+        var actor = profile.player();
+        var level = player.serverLevel();
+        boolean claims = ModList.get().isLoaded("ftbchunks");
+        return level.isInWorldBounds(pos) && level.hasChunkAt(pos) && level.getWorldBorder().isWithinBounds(pos)
+                && level.mayInteract(player, pos) && (!claims || Claims.allows(player, pos))
+                && adaptation.canInteract(actor, new Loc(actor.world(), pos.getX(), pos.getY(), pos.getZ()));
+    }
+
+    private static final class Claims {
+        static boolean allows(ServerPlayer player, BlockPos pos) {
+            var api = FTBChunksAPI.api();
+            return api.isManagerLoaded() && !api.getManager().shouldPreventInteraction(player, InteractionHand.MAIN_HAND,
+                    pos, Protection.EDIT_BLOCK, null);
+        }
     }
 
     public static final class Unlocks {
@@ -96,9 +142,9 @@ public final class DraconicAdaptations {
                     || !(event.player() instanceof ModPlayerRef reference)) return;
             for (Perk perk : Perk.values()) {
                 if (!perk.id.equals(event.adaptation())) continue;
-                if (!DraconicProgress.has(reference.handle(), perk.proof)) {
+                if (!available(reference.handle(), perk)) {
                     event.setCancelled(true);
-                    reference.handle().displayClientMessage(Component.literal(perk.description), true);
+                    reference.handle().displayClientMessage(Component.literal(perk.unlock), true);
                 }
                 return;
             }
@@ -117,7 +163,12 @@ public final class DraconicAdaptations {
 
         @Override
         public void addStats(int level, StatLines lines) {
-            lines.addLore(perk.lore.formatted(perk.atRank(Math.max(1, level))));
+            lines.addLore(perk.description);
+            if (level >= 2) lines.addLore(perk.second);
+            if (level >= 3) lines.addLore(perk.third);
+            lines.addLore(perk.unlock);
+            lines.addLore(perk == Perk.BOW ? perk.control : "Sneak and left-click. " + perk.control);
+            lines.addLore(perk.cost);
         }
     }
 

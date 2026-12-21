@@ -1,7 +1,6 @@
 package art.arcane.auramtechprogression.mixin.integrator;
 
 import art.arcane.auramtechprogression.compat.integrator.IntegratorNetwork;
-import art.arcane.auramtechprogression.compat.integrator.IntegratorProgress;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -22,7 +21,7 @@ abstract class PartUseMixin {
     private boolean auram$placed(Level level, BlockPos pos, Direction side, IPartType<?, ?> part, ItemStack stack,
                                  Operation<Boolean> original, @Local(argsOnly = true) UseOnContext context) {
         boolean placed = original.call(level, pos, side, part, stack);
-        if (placed) IntegratorNetwork.placed(context, IntegratorProgress.itemId(stack).getPath());
+        if (placed) IntegratorNetwork.placed(context, part);
         return placed;
     }
 }

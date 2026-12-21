@@ -16,7 +16,7 @@ abstract class MenuClickMixin {
         if (actor instanceof ServerPlayer player) {
             var action = ElectricianWorkshop.beforeClick((AbstractContainerMenu) (Object) this, player);
             original.call(slot, button, type, actor);
-            ElectricianWorkshop.afterClick(player, action, type);
+            ElectricianWorkshop.afterClick(player, action);
         } else {
             original.call(slot, button, type, actor);
         }

@@ -50,8 +50,7 @@ public final class PsionicProgress {
         bus.addListener(PsionicProgress::tick);
         bus.addListener(PsionicProgress::held);
         bus.addListener(PsionicProgress::crafted);
-        bus.addListener(PsionicAdaptations::cast);
-        bus.addListener(PsionicAdaptations::regen);
+        PsiControls.install();
         bus.addListener(PsionicSpells::loopEnded);
     }
 
@@ -162,7 +161,7 @@ public final class PsionicProgress {
                 .getCompound(HISTORY).getBoolean(key);
     }
 
-    static boolean qualifies(ServerPlayer player, String key) {
+    public static boolean qualifies(ServerPlayer player, String key) {
         if (key.startsWith("stage/")) {
             String stage = key.substring(6);
             return NATIVE_STAGES.contains(stage) && (has(player, key) || advancement(player, stage));
@@ -190,7 +189,7 @@ public final class PsionicProgress {
         return item != Items.AIR && player.getStats().getValue(Stats.ITEM_CRAFTED.get(item)) > 0;
     }
 
-    private static void discover(ServerPlayer player) {
+    public static void discover(ServerPlayer player) {
         if (!GameplaySkillXp.eligible(player)) return;
         remember(player, "discovery");
         if (enrollment == null) return;

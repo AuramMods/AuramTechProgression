@@ -11,59 +11,91 @@ import art.arcane.adapt.api.text.MessageBundle;
 import art.arcane.adapt.mod.platform.entity.ModPlayerRef;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.value.Id;
+import art.arcane.adapt.platform.value.Loc;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
-import com.buuz135.industrial.item.infinity.ItemInfinity;
+import art.arcane.auram.compat.adapt.LegacyUnlocks;
+import dev.ftb.mods.ftbchunks.api.FTBChunksAPI;
+import dev.ftb.mods.ftbchunks.api.Protection;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.fml.ModList;
 
 public final class IndustrialistAdaptations {
     private static final Id SKILL = Id.parse(IndustrialistProgress.SKILL.toString());
 
     private IndustrialistAdaptations() {}
 
-    private enum Perk {
-        RUBBER("rubber_recovery", "Rubber Recovery", "latex_processing_unit", "work/rubber",
-                "Make Tiny Dry Rubber in a working Latex Processing Unit. Save latex in batches run by your machine.",
-                "Save %d mB Latex per Tiny Dry Rubber", 25),
-        CHAMBER("chamber_timing", "Chamber Timing", "dissolution_chamber", "work/dissolve",
-                "Complete a Dissolution Chamber recipe. Your future batches take fewer ticks.",
-                "%d%% fewer ticks per Dissolution batch", 10),
-        BEDS("waterwise_beds", "Waterwise Beds", "hydroponic_bed", "farm/hydroponic",
-                "Run a productive Hydroponic Bed. Your beds use less water or lava.",
-                "Save %d mB water or lava per paid growth cycle", 1),
-        LASER("laser_economy", "Laser Economy", "laser_drill", "laser/ore",
-                "Produce ore with a powered Laser Drill and Ore Laser Base. Future drill pulses spend less FE.",
-                "%d%% less FE spent per successful Laser Drill pulse", 10),
-        BIOFUEL("diverse_brew", "Diverse Brew", "bioreactor", "power/diverse",
-                "Make Biofuel with at least three distinct ingredients. Get more Biofuel from diverse recipes.",
-                "%d%% extra Biofuel from batches with three or more inputs", 10),
-        FREIGHT("freight_batching", "Freight Batching", "item_transporter_type", "transport/items",
-                "Deliver items through a configured Item Transporter. It can send a larger batch per pull.",
-                "Up to %d more items per Item Transporter pull", 1),
-        CHARGE("charge_recovery", "Charge Recovery", "infinity_drill", "tools/mining",
-                "Pay to break a block with an Infinity Drill or Saw. Recover some of their future FE or Biofuel charges.",
-                "Recover %d%% FE or %d mB Biofuel, leaving at least one unit spent", 10);
+    public enum Perk {
+        RUBBER("rubber_recovery", "Rubber Patch", "latex_processing_unit", "work/rubber", "Produce Tiny Dry Rubber.",
+                "Spray latex into a water leak to plug it.",
+                "Tap the wall beside a leak with a latex bucket. Tap the lower patch with shears to open or close it.",
+                "Seal a leaking face up to three blocks square.",
+                "Open a two-block passage that keeps water out.",
+                "One bucket per sheet. No cooldown."),
+        CHAMBER("chamber_timing", "Rescue Capsule", "dissolution_chamber", "tools/rescue_animal", "Capture an animal in a Mob Imprisonment Tool.",
+                "Capture an injured animal to put out fire, restore air and heal up to 2 health.",
+                "Sneak and use the tool on the animal.",
+                "Sneak and left-click a barrel with the empty tool to link or unlink it. Leave slot one free for the next rescue.",
+                "Put wheat in slot two. The tool returns to your pack at full health.",
+                "Stay within 64 blocks. At rank III, one wheat heals up to 4 health each second."),
+        BEDS("waterwise_beds", "Floating Farm", "hydroponic_bed", "farm/hydroponic", "Grow a crop in a Hydroponic Bed.",
+                "Pack a planted bed with its crop, water and power.",
+                "Tap the bed with a bowl. Use the tray on a block to plant. Put it in a chest boat or chest cart to grow. Tap a water tank with a bowl before planting a row over water.",
+                "Grow the crop in a moving boat or cart.",
+                "Unfold up to five trays from your pack over water and feed them from one tank.",
+                "Stay within 8 blocks in transit. Growth costs 1,000 FE and 10 mB water every five seconds. Stay within 64 blocks of the tank and row."),
+        LASER("laser_economy", "Laser Prospectus", "laser_drill", "laser/ore", "Produce ore in an Ore Laser Base.",
+                "Read which ores a lens favors here at the current depth.",
+                "Tap the base with a lens. Hold another offhand to compare. To set a switch, hold a stack of the target ore offhand instead.",
+                "Compare two lenses at once.",
+                "Swap the first lens with one in your pack when the base holds the target count.",
+                "No charge. Keep the spare lens in your pack and stay within 64 blocks of the base."),
+        BIOFUEL("diverse_brew", "Field Refinery", "bioreactor", "power/diverse", "Make Biofuel with three different ingredients.",
+                "Pack Biofuel into a portable tool charger.",
+                "Tap a Bioreactor with an empty bucket. Tap any block with the canister and a tool offhand, or tap a machine with the canister alone. Tap a crafting table with an empty bucket for a field batch.",
+                "Clip the charge to a machine for an emergency run.",
+                "Brew a charge at a crafting table with three different crops and water from your pack.",
+                "A bucket holds 40,000 FE. A field batch uses one water bucket and yields 15,560 FE."),
+        FREIGHT("freight_batching", "House Call", "item_transporter_type", "transport/items", "Deliver items with an Item Transporter.",
+                "Call a packed shulker box from the barrel on a Transporter output.",
+                "Tap the Transporter with a feather. Tap elsewhere with the feather to call a box. Tap with a packed box to return it.",
+                "Return a shulker box with your haul.",
+                "Place an empty box with a feather offhand to move the contents into it. The original box stays in the barrel.",
+                "Use the first barrel slot. Stay within 64 blocks."),
+        CHARGE("charge_recovery", "Tunnel Stride", "infinity_drill", "tools/mining", "Mine a block with an Infinity Drill or Saw.",
+                "Stop your Infinity Drill one block before a fluid pocket.",
+                "Tap with the drill and a torch offhand to toggle. Carry cobblestone offhand to lay a floor.",
+                "Lay a floor and bridge gaps as you move.",
+                "Tap with the armed drill and cobblestone offhand to cut up to three steps uphill and seal exposed fluid.",
+                "Normal drill cost plus one cobblestone per block placed.");
 
-        final Id id;
-        final String name;
-        final Id icon;
-        final String proof;
-        final String description;
-        final String rankText;
-        final int amount;
+        private final Id id;
+        private final String name;
+        private final Id item;
+        private final String proof;
+        private final String description;
+        private final String unlock;
+        private final String control;
+        private final String second;
+        private final String third;
+        private final String cost;
 
-        Perk(String path, String name, String icon, String proof, String description, String rankText, int amount) {
-            this.id = Id.of("auram", "industrialist/" + path);
+        Perk(String path, String name, String item, String proof, String unlock, String description, String control, String second, String third, String cost) {
+            id = Id.of("auram", "industrialist/" + path);
             this.name = name;
-            this.icon = Id.of("industrialforegoing", icon);
+            this.item = Id.of("industrialforegoing", item);
             this.proof = proof;
             this.description = description;
-            this.rankText = rankText;
-            this.amount = amount;
+            this.unlock = "Unlock: " + unlock;
+            this.control = control;
+            this.second = second;
+            this.third = third;
+            this.cost = cost;
         }
     }
 
@@ -73,95 +105,82 @@ public final class IndustrialistAdaptations {
             String key = "adaptation." + perk.id.path().replace('/', '.');
             messages.message(key + ".name", perk.name);
             messages.message(key + ".description", perk.description);
-            registrar.adaptation(SKILL, perk.id, () -> new IndustrialPerk(perk));
+            registrar.adaptation(SKILL, perk.id, () -> new IndustrialistPerk(perk));
         }
         registrar.messages(messages.build());
         registrar.listener(new Unlocks());
     }
 
-    private static int rank(ServerPlayer player, Perk perk) {
-        if (player == null || !GameplaySkillXp.eligible(player) || !IndustrialistProgress.has(player, perk.proof)) return 0;
+    public static int benefit(Player actor, Perk perk) {
+        if (!(actor instanceof ServerPlayer player) || !player.isAlive()
+                || !GameplaySkillXp.eligible(player) || !available(player, perk)) return 0;
         var profile = AuramAdapt.profile(player);
         if (profile == null || !AuramSkills.permits(profile, SKILL)) return 0;
-        return AdaptApi.content().adaptation(perk.id)
-                .map(adaptation -> Math.min(3, adaptation.getActiveLevel(profile.player()))).orElse(0);
+        return AdaptApi.content().adaptation(perk.id).map(adaptation -> {
+            int active = adaptation.getActiveLevel(profile.player());
+            return Math.min(3, Math.min(active, profile.skill(SKILL).adaptations().getOrDefault(perk.id, 0)));
+        }).orElse(0);
     }
 
-    private static int benefit(BlockEntity tile, Perk perk) {
-        return rank(IndustrialistProgress.owner(tile), perk) * perk.amount;
+    private static boolean available(ServerPlayer player, Perk perk) {
+        return LegacyUnlocks.eligible(player, perk.id, IndustrialistProgress.has(player, perk.proof));
     }
 
-    public static int latexCharge(BlockEntity tile, int original) {
-        return Math.max(1, original - benefit(tile, Perk.RUBBER));
+    static boolean access(ServerPlayer player, Perk perk, BlockPos pos) {
+        if (!player.blockPosition().closerThan(pos, 64)) return false;
+        var adaptation = AdaptApi.content().adaptation(perk.id).orElseThrow();
+        var profile = AuramAdapt.profile(player);
+        if (profile == null) return false;
+        var actor = profile.player();
+        var level = player.serverLevel();
+        boolean claims = ModList.get().isLoaded("ftbchunks");
+        return level.isInWorldBounds(pos) && level.hasChunkAt(pos) && level.getWorldBorder().isWithinBounds(pos)
+                && level.mayInteract(player, pos) && (!claims || Claims.allows(player, pos))
+                && adaptation.canInteract(actor, new Loc(actor.world(), pos.getX(), pos.getY(), pos.getZ()));
     }
 
-    public static int chamberTicks(BlockEntity tile, int original) {
-        if (original <= 1) return original;
-        return Math.max(1, original - (int) ((long) original * benefit(tile, Perk.CHAMBER) / 100));
-    }
-
-    public static int irrigation(BlockEntity tile, int original) {
-        return original == 10 ? original - benefit(tile, Perk.BEDS) : original;
-    }
-
-    public static int laserCost(BlockEntity tile, int original) {
-        if (original <= 0) return original;
-        return Math.max(1, original - (int) ((long) original * benefit(tile, Perk.LASER) / 100));
-    }
-
-    public static int biofuel(BlockEntity tile, int original, int space) {
-        int bonus = (int) ((long) original * benefit(tile, Perk.BIOFUEL) / 100);
-        return original + Math.min(Math.max(0, space - original), bonus);
-    }
-
-    public static float freight(BlockEntity tile, float original) {
-        return original + benefit(tile, Perk.FREIGHT);
-    }
-
-    public static void recoverCharge(ServerPlayer player, ItemInfinity tool, ItemStack stack, long beforeEnergy, int beforeFuel) {
-        int rank = rank(player, Perk.CHARGE);
-        if (rank <= 0) return;
-        int consumedFuel = beforeFuel - tool.getFuelFromStack(stack);
-        if (consumedFuel > 1) {
-            var fluid = stack.getOrCreateTag().getCompound("Fluid");
-            fluid.putInt("Amount", tool.getFuelFromStack(stack) + Math.min(rank, consumedFuel - 1));
-        }
-        long energy = ItemInfinity.getPowerFromStack(stack);
-        long spent = beforeEnergy - energy;
-        if (spent > 1) {
-            long refund = Math.min(spent - 1, (long) (spent * rank * Perk.CHARGE.amount / 100D));
-            stack.getOrCreateTag().putLong("Energy", energy + refund);
+    private static final class Claims {
+        static boolean allows(ServerPlayer player, BlockPos pos) {
+            var api = FTBChunksAPI.api();
+            return api.isManagerLoaded() && !api.getManager().shouldPreventInteraction(player, InteractionHand.MAIN_HAND,
+                    pos, Protection.EDIT_BLOCK, null);
         }
     }
 
     public static final class Unlocks {
         @Handle
-        public void beforeLearn(AdaptationLearnEvent event) {
-            if (!SKILL.equals(event.skill()) || event.forced() || !(event.player() instanceof ModPlayerRef reference)) return;
+        public void onLearn(AdaptationLearnEvent event) {
+            if (!SKILL.equals(event.skill()) || event.forced()
+                    || !(event.player() instanceof ModPlayerRef reference)) return;
             for (Perk perk : Perk.values()) {
-                if (perk.id.equals(event.adaptation()) && !IndustrialistProgress.has(reference.handle(), perk.proof)) {
+                if (!perk.id.equals(event.adaptation())) continue;
+                if (!available(reference.handle(), perk)) {
                     event.setCancelled(true);
-                    reference.handle().displayClientMessage(Component.literal(perk.description), true);
-                    return;
+                    reference.handle().displayClientMessage(Component.literal(perk.unlock), true);
                 }
+                return;
             }
         }
     }
 
-    private static final class IndustrialPerk extends SimpleAdaptation<RankedConfig> {
+    private static final class IndustrialistPerk extends SimpleAdaptation<RankedConfig> {
         private final Perk perk;
 
-        private IndustrialPerk(Perk perk) {
+        private IndustrialistPerk(Perk perk) {
             super(perk.id);
             this.perk = perk;
             registerConfiguration(RankedConfig.class);
-            setIcon(Icon.item(perk.icon).sprite(Id.of("auram", "gui/adaptation/" + perk.id.path())));
+            setIcon(Icon.item(perk.item).sprite(Id.of("auram", "gui/adaptation/" + perk.id.path())));
         }
 
         @Override
         public void addStats(int level, StatLines lines) {
-            int rank = Math.max(1, Math.min(level, 3));
-            lines.addLore(perk.rankText.formatted(rank * perk.amount, rank));
+            lines.addLore(perk.description);
+            if (level >= 2) lines.addLore(perk.second);
+            if (level >= 3) lines.addLore(perk.third);
+            lines.addLore(perk.unlock);
+            lines.addLore(perk == Perk.CHAMBER ? perk.control : "Sneak and left-click. " + perk.control);
+            lines.addLore(perk.cost);
         }
     }
 

@@ -44,6 +44,7 @@ public final class AccountingProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Accounting", "Build storage networks, move stock, and keep the books from anywhere.",
                 ICON, 0x5EC2AC);
+        AccountingField.install();
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(AccountingProgress::login);
         bus.addListener(AccountingProgress::tick);
@@ -120,7 +121,6 @@ public final class AccountingProgress {
         String activity = deposit ? "deposit" : "withdraw";
         record(player, "desk/" + activity, 10);
         repeat(player, activity, moved >= 32 ? 3 : moved >= 8 ? 2 : 1, 30);
-        AccountingAdaptations.showPosting(player, type, moved, deposit);
     }
 
     public static void craftedAtDesk(Player user) {
@@ -138,7 +138,9 @@ public final class AccountingProgress {
                 || !(player.containerMenu instanceof StorageTerminalMenu menu) || menu.getTerminal() == null
                 || !GameplaySkillXp.eligible(player)) return;
         record(player, advanced ? "remote/bound" : "remote/aimed", advanced ? 19 : 14);
+        remember(player, "remote/any");
         var terminal = menu.getTerminal();
+        AccountingField.link(player, terminal, advanced);
         boolean crossDimensional = terminal.getLevel() != player.level();
         double radius = 2.0 * advancedRange;
         if (advanced && (crossDimensional || terminal.getBlockPos().distToCenterSqr(player.position()) > radius * radius)) {

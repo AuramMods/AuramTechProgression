@@ -1,6 +1,5 @@
 package art.arcane.auramtechprogression.mixin.industrialforegoing.progression;
 
-import art.arcane.auramtechprogression.compat.industrialforegoing.progression.IndustrialistAdaptations;
 import art.arcane.auramtechprogression.compat.industrialforegoing.progression.IndustrialistProgress;
 import com.buuz135.industrial.block.generator.tile.BioReactorTile;
 import com.hrznstudio.titanium.component.fluid.SidedFluidTankComponent;
@@ -24,15 +23,7 @@ abstract class BioReactorWorkMixin {
                                     Operation<Integer> original) {
         var reactor = (BioReactorTile) (Object) this;
         boolean diverse = getEfficiency() >= 3;
-        FluidStack output = result;
-        if (diverse) {
-            int amount = IndustrialistAdaptations.biofuel(reactor, result.getAmount(), tank.getCapacity() - tank.getFluidAmount());
-            if (amount != result.getAmount()) {
-                output = result.copy();
-                output.setAmount(amount);
-            }
-        }
-        int accepted = original.call(tank, output, action);
+        int accepted = original.call(tank, result, action);
         if (accepted > 0) {
             IndustrialistProgress.work(reactor, "power/biofuel", 15, 2, 32);
             if (diverse) IndustrialistProgress.work(reactor, "power/diverse", 18, 0, 0);

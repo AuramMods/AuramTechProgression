@@ -1,8 +1,11 @@
 package art.arcane.auramtechprogression.mixin.enderio.progression;
 
-import art.arcane.auramtechprogression.compat.enderio.EnderAdaptations;
+import art.arcane.auramtechprogression.compat.enderio.EnderTools;
+import art.arcane.auramtechprogression.compat.enderio.ObeliskFront;
 import art.arcane.auramtechprogression.compat.enderio.EnderProgress;
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.enderio.enderio.foundation.task.CraftingMachineTask;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,10 +27,19 @@ abstract class CraftingMachineTaskMixin implements EnderProgress.RecipeJob {
         auram$machine = machine;
     }
 
-    @ModifyExpressionValue(method = "tick()V", at = @At(value = "INVOKE",
-            target = "Lcom/enderio/enderio/foundation/task/CraftingMachineTask;getProgressRequired(Lcom/enderio/enderio/foundation/MachineRecipe;)I"))
-    private int auram$adjustJobCost(int original) {
-        return EnderAdaptations.adjustedCost(auram$machine, original);
+    @WrapOperation(method = "tick()V", at = @At(value = "INVOKE",
+            target = "Lcom/enderio/enderio/foundation/task/CraftingMachineTask;makeProgress(I)I"))
+    private int auram$weather(CraftingMachineTask<?, ?> task, int remaining, Operation<Integer> original) {
+        if (ObeliskFront.local(auram$machine)) return ObeliskFront.progress(auram$machine, task.getRecipe());
+        return original.call(task, remaining);
+    }
+
+    @Inject(method = "tick()V", cancellable = true, at = @At(value = "INVOKE",
+            target = "Lcom/enderio/enderio/foundation/task/CraftingMachineTask;consumeInputs(Lcom/enderio/enderio/foundation/MachineRecipe;)V"))
+    private void auram$inputs(CallbackInfo ci) {
+        var recipe = ((CraftingMachineTask<?, ?>) (Object) this).getRecipe();
+        if (ObeliskFront.local(auram$machine) && !ObeliskFront.launch(auram$machine, recipe)) ci.cancel();
+        else EnderTools.record(auram$machine, recipe);
     }
 
     @Inject(method = "tick()V", at = @At(value = "INVOKE", shift = At.Shift.AFTER,

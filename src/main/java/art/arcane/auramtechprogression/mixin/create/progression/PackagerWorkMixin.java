@@ -1,8 +1,6 @@
 package art.arcane.auramtechprogression.mixin.create.progression;
 
-import art.arcane.auramtechprogression.compat.create.progression.CreationistAdaptations;
 import art.arcane.auramtechprogression.compat.create.progression.CreationistProgress;
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Share;
@@ -56,15 +54,4 @@ abstract class PackagerWorkMixin {
         }
     }
 
-    @WrapMethod(method = "activate")
-    private void auram$dispatchCooldown(Operation<Void> original) {
-        var tile = (PackagerBlockEntity) (Object) this;
-        ItemStack prior = tile.heldBox;
-        int before = tile.buttonCooldown;
-        original.call();
-        if (before <= 0 && tile.buttonCooldown > 0 && prior.isEmpty() && !tile.heldBox.isEmpty()
-                && !(tile.targetInventory.getInventory() instanceof BottomlessItemHandler)) {
-            tile.buttonCooldown = CreationistAdaptations.dispatchCooldown(tile, tile.buttonCooldown);
-        }
-    }
 }

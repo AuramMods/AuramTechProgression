@@ -41,6 +41,20 @@ repositories {
         content { includeModule 'auram.releases', 'AuramAtmos' }
     }
     ivy {
+        name = 'AuramEconomy'
+        url = 'https://github.com/AuramMods/AuramEconomy/releases/download'
+        patternLayout { artifact 'v[revision]/[artifact]-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'AuramEconomy' }
+    }
+    ivy {
+        name = 'AuramAdapt'
+        url = 'https://github.com/AuramMods/AuramAdapt/releases/download'
+        patternLayout { artifact 'v[revision]/[artifact]-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'AuramAdapt' }
+    }
+    ivy {
         name = 'Auram pack pinned mods'
         url = 'https://raw.githubusercontent.com/AuramMods/Auram'
         patternLayout {
@@ -48,7 +62,7 @@ repositories {
         }
         metadataSources { artifact() }
         content {
-            includeModule 'auram.pack', 'AuramAdapt-3.0.14'
+            includeModule 'auram.pack', 'enderio-8.2.26-beta'
         }
     }
     maven {
@@ -93,11 +107,23 @@ repositories {
     mavenCentral()
 }
 
+configurations {
+    enderDistribution { transitive = false }
+}
+
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-    implementation(fg.deobf("auram.releases:AuramProgression:${progression_version}") { transitive = false })
+    if (findProperty('auramProgressionClasses')) {
+        implementation files(property('auramProgressionClasses'))
+    } else {
+        implementation(fg.deobf("auram.releases:AuramProgression:${progression_version}") { transitive = false })
+    }
     implementation(fg.deobf("auram.releases:AuramInterface:${interface_version}") { transitive = false })
-    implementation(fg.deobf("auram.releases:AuramAtmos:${atmos_version}") { transitive = false })
+    if (findProperty('auramAtmosClasses')) {
+        implementation files(property('auramAtmosClasses'))
+    } else {
+        implementation(fg.deobf("auram.releases:AuramAtmos:${atmos_version}") { transitive = false })
+    }
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
     compileOnly(annotationProcessor('io.github.llamalad7:mixinextras-common:0.5.0'))
     implementation(jarJar('io.github.llamalad7:mixinextras-forge:0.5.0')) {
@@ -109,7 +135,7 @@ dependencies {
         compileOnly files(localAdapt)
         testImplementation files(localAdapt)
     } else {
-        def adaptForge = 'auram.pack:AuramAdapt-3.0.14:7d4c6cdde963b8209a232c786045c511b8fec216'
+        def adaptForge = "auram.releases:AuramAdapt:${adapt_version}"
         compileOnly(adaptForge) { transitive = false }
         testImplementation(adaptForge) { transitive = false }
     }
@@ -131,7 +157,14 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:immersiveengineering:WUzj4tgJ') { transitive = false })
     compileOnly(fg.deobf('curse.maven:refined-storage-243076:4844585') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:ae2:7KVs6HMQ') { transitive = false })
-    compileOnly(fg.deobf('auram.releases:nuclearcraft:2o.9.7-forge') { transitive = false })
+    compileOnly(fg.deobf('auram.releases:nuclearcraft:2o.9.8-forge') { transitive = false })
+    compileOnly(fg.deobf('auram.releases:AuramEconomy:1.0.0') { transitive = false })
+    def ender = 'auram.pack:enderio-8.2.26-beta:d6cd1420a75fd84d31a5ce38528997e18dcf175f'
+    enderDistribution ender
+    compileOnly(fg.deobf(ender) { transitive = false })
+    compileOnly files({ zipTree(configurations.enderDistribution.singleFile).matching {
+        include 'META-INF/jarjar/com.enderio.endercore-*.jar'
+    }.files })
     compileOnly(fg.deobf('curse.maven:pneumaticcraft-repressurized-281849:7307654') { transitive = false })
     compileOnly(fg.deobf('curse.maven:integrated-dynamics-236307:7473316') { transitive = false })
     compileOnly(fg.deobf('curse.maven:integrated-crafting-287357:7473345') { transitive = false })
@@ -148,6 +181,7 @@ dependencies {
     compileOnly(fg.deobf(ftbLibrary) { transitive = false })
     testImplementation(fg.deobf(ftbLibrary) { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-teams-forge:2001.3.1') { transitive = false })
+    compileOnly(fg.deobf('dev.ftb.mods:ftb-chunks-forge:2001.3.6') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:architectury-api:1MKTLiiG') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-quests-forge:2001.4.17') { transitive = false })
     compileOnly fg.deobf("curse.maven:projecte-226410:4901949")
@@ -159,7 +193,7 @@ dependencies {
 }
 
 tasks.named('processResources', ProcessResources) {
-    def properties = [mod_id: mod_id, mod_name: mod_name, mod_version: mod_version, progression_version: progression_version, interface_version: interface_version, atmos_version: atmos_version]
+    def properties = [mod_id: mod_id, adapt_version: adapt_version, mod_name: mod_name, mod_version: mod_version, progression_version: progression_version, interface_version: interface_version, atmos_version: atmos_version]
     inputs.properties properties
     filesMatching('META-INF/mods.toml') { expand properties }
 }

@@ -1,26 +1,22 @@
 package art.arcane.auramtechprogression.compat.integrator;
 
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraftforge.event.entity.player.AdvancementEvent;
 import net.minecraftforge.event.entity.player.PlayerContainerEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.fml.ModList;
 import org.cyclops.integrateddynamics.RegistryEntries;
+import org.cyclops.integrateddynamics.api.evaluate.variable.ValueDeseralizationContext;
 import org.cyclops.integrateddynamics.api.item.IAspectVariableFacade;
 import org.cyclops.integrateddynamics.api.item.IOperatorVariableFacade;
 import org.cyclops.integrateddynamics.api.item.IValueTypeVariableFacade;
-import org.cyclops.integrateddynamics.api.network.IEnergyNetwork;
-import org.cyclops.integrateddynamics.api.evaluate.variable.ValueDeseralizationContext;
+import org.cyclops.integrateddynamics.api.part.IPartType;
+import org.cyclops.integrateddynamics.api.part.read.IPartTypeReader;
 import org.cyclops.integrateddynamics.core.evaluate.variable.ValueObjectTypeRecipe;
 import org.cyclops.integrateddynamics.core.evaluate.variable.ValueTypes;
-import org.cyclops.integrateddynamics.core.helper.NetworkHelpers;
-import org.cyclops.integrateddynamics.core.helper.PartHelpers;
 
 public final class IntegratorNetwork {
     private IntegratorNetwork() {}
@@ -73,40 +69,12 @@ public final class IntegratorNetwork {
         IntegratorProgress.work(player, proof, xp, "programming", newIdentity ? 2 : 0, 24);
     }
 
-    public static void placed(UseOnContext context, String itemPath) {
+    public static void placed(UseOnContext context, IPartType<?, ?> part) {
         if (!(context.getPlayer() instanceof ServerPlayer player) || !GameplaySkillXp.eligible(player)) return;
-        if (itemPath.startsWith("part_") && itemPath.endsWith("_reader")) {
+        if (part instanceof IPartTypeReader<?, ?>) {
             IntegratorProgress.work(player, "part/reader", 8, "parts", 0, 0);
         }
+        String itemPath = IntegratorProgress.itemId(context.getItemInHand()).getPath();
         IntegratorProgress.work(player, "installed/" + itemPath, 6, "parts", 1, 18);
-    }
-
-    static void survey(PlayerInteractEvent.LeftClickBlock event) {
-        if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START
-                || !(event.getEntity() instanceof ServerPlayer player) || !player.isSecondaryUseActive()
-                || !IntegratorProgress.itemId("wrench").equals(IntegratorProgress.itemId(event.getItemStack()))
-                || !player.level().hasChunkAt(event.getPos())) return;
-        int rank = IntegratorAdaptations.benefit(player, IntegratorAdaptations.Perk.SURVEY);
-        if (rank == 0) return;
-        var pos = event.getPos();
-        var level = player.level();
-        var container = PartHelpers.getPartContainer(level, pos, event.getFace()).resolve().orElse(null);
-        if (container == null) return;
-        event.setCanceled(true);
-        if (container.getParts().isEmpty()) player.sendSystemMessage(Component.translatable("auram.integrator.survey.none"));
-        container.getParts().forEach((direction, part) -> {
-            var line = Component.translatable("auram.integrator.survey.part",
-                    direction.getSerializedName(), Component.translatable(part.getTranslationKey()));
-            var state = container.getPartState(direction);
-            if (rank >= 2 && state != null) {
-                line.append(Component.translatable("auram.integrator.survey.settings",
-                        state.getChannel(), state.getUpdateInterval()).withStyle(ChatFormatting.GRAY));
-            }
-            player.sendSystemMessage(line);
-        });
-        if (rank >= 3) NetworkHelpers.getNetwork(level, pos, event.getFace()).ifPresent(network -> {
-            int rate = NetworkHelpers.getEnergyNetwork(network).map(IEnergyNetwork::getConsumptionRate).orElse(0);
-            player.sendSystemMessage(Component.translatable("auram.integrator.survey.network", network.getElements().size(), rate));
-        });
     }
 }

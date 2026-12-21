@@ -6,18 +6,13 @@ import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
-import art.arcane.satiscraftory.block.SplitterBlock;
 import art.arcane.satiscraftory.block.entity.ConveyorBlockEntity;
 import art.arcane.satiscraftory.block.entity.CraftingMachineBlockEntity;
 import art.arcane.satiscraftory.block.entity.MergerBlockEntity;
 import art.arcane.satiscraftory.block.entity.SmelterBlockEntity;
 import art.arcane.satiscraftory.block.entity.SplitterBlockEntity;
-import art.arcane.satiscraftory.data.filter.SmartSplitterFilters;
-import art.arcane.satiscraftory.data.filter.SplitterOutput;
-import art.arcane.satiscraftory.menu.SmartSplitterMenu;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,15 +22,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.player.PlayerContainerEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 
-import java.util.ArrayList;
-import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -60,7 +51,7 @@ public final class OptimizationProgress {
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(OptimizationProgress::crafted);
         bus.addListener(OptimizationProgress::tick);
-        bus.addListener(OptimizationProgress::opened);
+        FactoryFloor.install();
         bus.addListener(EventPriority.LOWEST, OptimizationProgress::placed);
     }
 
@@ -148,7 +139,7 @@ public final class OptimizationProgress {
         }
     }
 
-    private static void inspectPlacement(ServerPlayer player, BlockEntity machine) {
+    static void inspectPlacement(ServerPlayer player, BlockEntity machine) {
         if (machine instanceof ConveyorBlockEntity belt) {
             if (belt.getEndPos() == null || machine.getPersistentData().hasUUID(OWNER)) return;
             work(player, "belt/placed", 8, "placement", 1, 12);
@@ -187,45 +178,6 @@ public final class OptimizationProgress {
 
     public static String type(BlockEntity machine) {
         return BuiltInRegistries.BLOCK.getKey(machine.getBlockState().getBlock()).getPath();
-    }
-
-    public static int powerCost(BlockEntity machine, int nativeCost, OptimizationAdaptations.Perk perk) {
-        int percent = OptimizationAdaptations.benefit(owner(machine), perk);
-        return nativeCost - (int) ((long) nativeCost * percent / 100);
-    }
-
-    private static void opened(PlayerContainerEvent.Open event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !eligible(player)
-                || !(event.getContainer() instanceof SmartSplitterMenu menu)) return;
-        int detail = OptimizationAdaptations.benefit(player, OptimizationAdaptations.Perk.READOUT);
-        if (detail == 0) return;
-        var splitter = menu.splitter();
-        var world = player.serverLevel();
-        var input = splitter.getBlockState().getValue(SplitterBlock.INPUT_FACING);
-        var report = new ArrayList<String>();
-        for (var lane : SplitterOutput.values()) {
-            String line = name(lane) + " " + name(splitter.mode(lane));
-            if (detail >= 2) {
-                int templates = 0;
-                for (int slot = 0; slot < SmartSplitterFilters.FILTER_SLOTS; slot++)
-                    if (!splitter.template(lane, slot).isEmpty()) templates++;
-                line += " (" + templates + "/" + SmartSplitterFilters.FILTER_SLOTS + " filters)";
-            }
-            if (detail >= 3) {
-                var direction = lane.direction(input);
-                var target = splitter.getBlockPos().relative(direction);
-                var receiver = world.hasChunkAt(target) ? world.getBlockEntity(target) : null;
-                line += receiver != null && receiver.getCapability(ForgeCapabilities.ITEM_HANDLER, direction.getOpposite()).isPresent()
-                        ? " connected" : " no receiver";
-            }
-            report.add(line);
-        }
-        player.sendSystemMessage(Component.literal("Satiscraftory routing · " + String.join(" | ", report)));
-    }
-
-    private static String name(Enum<?> value) {
-        String key = value.name().toLowerCase(Locale.ROOT);
-        return Character.toUpperCase(key.charAt(0)) + key.substring(1);
     }
 
     public static void work(ServerPlayer player, String proof, int first, String activity, int repeat, int cap) {

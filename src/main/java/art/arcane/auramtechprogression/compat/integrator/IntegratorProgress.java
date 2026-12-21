@@ -20,6 +20,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 
 import java.util.Map;
 import java.util.Set;
@@ -52,7 +53,12 @@ public final class IntegratorProgress {
         bus.addListener(IntegratorProgress::crafted);
         bus.addListener(IntegratorNetwork::opened);
         bus.addListener(IntegratorNetwork::advanced);
-        bus.addListener(IntegratorNetwork::survey);
+        bus.addListener(EventPriority.LOWEST, IntegratorControls::tap);
+        bus.addListener(IntegratorControls::tick);
+        bus.addListener(FootSwitch::jump);
+        bus.addListener(EventPriority.LOWEST, FootSwitch::fall);
+        bus.addListener(VariableLens::logout);
+        BatchPromise.install();
     }
 
     public static void register(ContentRegistrar registrar) {

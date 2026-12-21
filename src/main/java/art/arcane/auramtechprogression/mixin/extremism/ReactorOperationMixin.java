@@ -1,8 +1,6 @@
 package art.arcane.auramtechprogression.mixin.extremism;
 
-import art.arcane.auramtechprogression.compat.extremereactors.ExtremismAdaptations;
 import art.arcane.auramtechprogression.compat.extremereactors.ExtremismProgress;
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -23,14 +21,6 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class ReactorOperationMixin {
     @Shadow @Final private IReactorMachine _reactor;
     @Shadow @Final private WideEnergyBuffer _energyBuffer;
-
-    @ModifyExpressionValue(method = "radiate", at = @At(value = "INVOKE",
-            target = "Ljava/lang/Double;floatValue()F"))
-    private float auram$fuelMultiplier(float multiplier) {
-        var player = ExtremismProgress.operator(_reactor);
-        int reduction = ExtremismAdaptations.benefit(player, ExtremismAdaptations.Perk.METERING);
-        return multiplier * (1.0f - reduction / 100.0f);
-    }
 
     @WrapOperation(method = "radiate", at = @At(value = "INVOKE",
             target = "Lit/zerono/mods/extremereactors/gamecontent/multiblock/reactor/IFuelContainer;onIrradiation(F)V"))
@@ -56,9 +46,8 @@ public abstract class ReactorOperationMixin {
             original.call(energy);
             return;
         }
-        int bonus = ExtremismAdaptations.benefit(player, ExtremismAdaptations.Perk.WINDING);
         var before = _energyBuffer.getEnergyStored();
-        original.call(energy * (1.0 + bonus / 100.0));
+        original.call(energy);
         if (_energyBuffer.getEnergyStored().compareTo(before) <= 0 || !_reactor.isMachineActive()) return;
         ExtremismProgress.machineWork(player, "reactor/passive", 18, "passive_power", 1, 22);
         String variant = _reactor.getVariant() == ReactorVariant.Reinforced ? "reinforced" : "basic";

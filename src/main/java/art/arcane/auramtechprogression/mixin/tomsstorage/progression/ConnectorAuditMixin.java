@@ -1,6 +1,5 @@
 package art.arcane.auramtechprogression.mixin.tomsstorage.progression;
 
-import art.arcane.auramtechprogression.compat.accounting.AccountingAdaptations;
 import art.arcane.auramtechprogression.compat.accounting.AccountingProgress;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -21,7 +20,6 @@ abstract class ConnectorAuditMixin {
                                                   @Local(argsOnly = true) Player player) {
         Tuple<Integer, Integer> usage = original.call(connector);
         AccountingProgress.audited(player, usage.getA());
-        AccountingAdaptations.showAudit(player, connector, usage.getA(), usage.getB());
         return usage;
     }
 }

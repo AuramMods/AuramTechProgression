@@ -1,6 +1,5 @@
 package art.arcane.auramtechprogression.mixin.industrialforegoing.progression;
 
-import art.arcane.auramtechprogression.compat.industrialforegoing.progression.IndustrialistAdaptations;
 import art.arcane.auramtechprogression.compat.industrialforegoing.progression.IndustrialistProgress;
 import com.buuz135.industrial.item.infinity.ItemInfinity;
 import com.buuz135.industrial.item.infinity.item.ItemInfinitySaw;
@@ -24,7 +23,6 @@ abstract class InfinitySawWorkMixin {
         original.call(tool, toolStack);
         if (!(user instanceof ServerPlayer player)
                 || (energy <= ItemInfinity.getPowerFromStack(toolStack) && fuel <= tool.getFuelFromStack(toolStack))) return;
-        IndustrialistAdaptations.recoverCharge(player, tool, toolStack, energy, fuel);
         IndustrialistProgress.tool(player, "tools/mining", 18);
         IndustrialistProgress.tool(player, "tools/saw", 15);
     }

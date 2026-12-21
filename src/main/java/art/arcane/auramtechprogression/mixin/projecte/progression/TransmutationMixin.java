@@ -21,11 +21,10 @@ abstract class TransmutationMixin {
         var menu = (TransmutationContainer) (Object) this;
         if (!(actor instanceof ServerPlayer player) || !EquivalenceProgress.eligible(player)
                 || slot < 11 || slot >= menu.slots.size() || !menu.getSlot(slot).hasItem()) return original.call(actor, slot);
-        ItemStack source = menu.getSlot(slot).getItem();
         var before = transmutationInventory.getAvailableEmc();
         var result = original.call(actor, slot);
         int change = transmutationInventory.getAvailableEmc().compareTo(before);
-        if (slot > 26 && change > 0 && menu.getSlot(slot).getItem().isEmpty()) EquivalenceProgress.burned(player, source);
+        if (slot > 26 && change > 0 && menu.getSlot(slot).getItem().isEmpty()) EquivalenceProgress.burned(player);
         else if (slot <= 26 && change < 0) EquivalenceProgress.work(player, "exchange/buy", 10, "buy", 1, 16);
         return result;
     }

@@ -1,6 +1,5 @@
 package art.arcane.auramtechprogression.mixin.tconstruct.progression;
 
-import art.arcane.auramtechprogression.compat.forging.ForgingAdaptations;
 import art.arcane.auramtechprogression.compat.forging.ForgingProgress;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -20,7 +19,7 @@ abstract class RepairKitWorkMixin {
     private void auram$repairKit(IToolStackView tool, int nativeRepair, Operation<Void> original,
                                  @Local(argsOnly = true) Player actor) {
         int previous = tool.getDamage();
-        original.call(tool, ForgingAdaptations.kitRepair(actor, nativeRepair));
+        original.call(tool, nativeRepair);
         if (actor instanceof ServerPlayer player && tool.getDamage() < previous) ForgingProgress.repair(player);
     }
 }

@@ -56,6 +56,7 @@ public final class QuantumProgress {
         AuramSkills.register(SKILL.getPath(), "Quantum",
                 "Program quantum faces, share observations, and operate paired qCraft stations.", ICON, 0x1EC76A);
         CarriedGuideOpened.listen(QuantumProgress::guide, QuantumProgress::discover);
+        QuantumControls.install();
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(QuantumProgress::crafted);
         bus.addListener(QuantumProgress::tick);
@@ -82,8 +83,11 @@ public final class QuantumProgress {
                 .getCompound(HISTORY).getBoolean(key);
     }
 
-    static boolean qualifies(ServerPlayer player, String proof) {
+    public static boolean qualifies(ServerPlayer player, String proof) {
         return switch (proof) {
+            case "mine/luminous" -> has(player, proof) || has(player, "mine/stone") || has(player, "mine/deepslate");
+            case "imprint" -> has(player, "imprint/observer_dependent_block") || has(player, "imprint/quantum_block");
+            case "pair" -> has(player, "pair/qblock") || has(player, "pair/computer");
             case "swap/basics" -> has(player, "swap/cargo") || has(player, "swap/historic");
             case "pair/computer_known" -> has(player, "pair/computer") || has(player, "swap/historic");
             case "pair/qblock_known" -> has(player, "pair/qblock") || has(player, "observe/entangled");
@@ -116,19 +120,6 @@ public final class QuantumProgress {
         if (known && repeat > 0) GameplaySkillXp.repeated(player, SKILL, category, repeat, cap);
     }
 
-    static boolean recoverResource(ServerPlayer player, String key, int rate) {
-        if (rate <= 0) return false;
-        var root = player.getPersistentData();
-        var persisted = root.getCompound(Player.PERSISTED_NBT_TAG);
-        var progress = persisted.getCompound(HISTORY);
-        String counter = "recovery/" + key;
-        int balance = progress.getInt(counter) + rate;
-        progress.putInt(counter, balance % 100);
-        persisted.put(HISTORY, progress);
-        root.put(Player.PERSISTED_NBT_TAG, persisted);
-        return balance >= 100;
-    }
-
     private static void crafted(PlayerEvent.ItemCraftedEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !GameplaySkillXp.eligible(player)) return;
         var result = event.getCrafting();
@@ -144,7 +135,6 @@ public final class QuantumProgress {
                 && contains(inputs, id("entanglement_essence"))) {
             boolean qblock = result.getItem() instanceof QBlockItem;
             work(player, qblock ? "pair/qblock" : "pair/computer", 14, "pairing", 2, 14);
-            QuantumAdaptations.refund(player, QuantumAdaptations.Perk.PAIR, item("entanglement_essence"));
         } else if (result.getItem() instanceof QBlockItem) {
             String[] faces = QBlockItem.getFaces(result);
             if (faces == null) return;
@@ -154,12 +144,9 @@ public final class QuantumProgress {
                     && Arrays.stream(faces).anyMatch("minecraft:gold_block"::equals)) {
                 work(player, "imprint/pylon", 10, "imprinting", 0, 0);
             }
-            String ingredient = itemId.getPath().equals("quantum_block") ? "superposition_essence" : "observation_essence";
-            if (contains(inputs, id(ingredient))) QuantumAdaptations.refund(player, QuantumAdaptations.Perk.IMPRINT, item(ingredient));
         } else if (itemId.equals(id("coolant_cell")) && contains(inputs, id("coolant_cell"))
                 && contains(inputs, id("minecraft:blue_ice"))) {
             work(player, "coolant/refill", 10, "coolant", 1, 10);
-            QuantumAdaptations.refund(player, QuantumAdaptations.Perk.ICE, Items.BLUE_ICE);
         } else if (STARTERS.contains(itemId.getPath()) || itemId.equals(id("coolant_cell"))) {
             work(player, "make/" + itemId.getPath(), 7, "craft", 1, 14);
         }
@@ -185,10 +172,7 @@ public final class QuantumProgress {
         var block = BuiltInRegistries.BLOCK.getKey(event.getState().getBlock());
         boolean deeper = block.getPath().equals("deepslate_quantum_ore");
         work(player, deeper ? "mine/deepslate" : "mine/stone", 8, "mining", 2, 20);
-        if (event.getExpToDrop() > 0) {
-            remember(player, "mine/luminous");
-            event.setExpToDrop(event.getExpToDrop() + QuantumAdaptations.benefit(player, QuantumAdaptations.Perk.MINE));
-        }
+        remember(player, "mine/luminous");
     }
 
     private static void placedObserver(BlockEvent.EntityPlaceEvent event) {
@@ -285,7 +269,7 @@ public final class QuantumProgress {
             work(player, proof, 8, "history", 0, 0);
     }
 
-    private static void discover(ServerPlayer player) {
+    public static void discover(ServerPlayer player) {
         remember(player, "discovery");
         if (enrollment == null) return;
         var profile = AuramAdapt.profile(player);

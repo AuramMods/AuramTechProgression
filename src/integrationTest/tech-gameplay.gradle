@@ -1,0 +1,21 @@
+allprojects { owner ->
+    owner.plugins.withId('net.minecraftforge.gradle') {
+        def gameplay = owner.sourceSets.create('techGameplay') {
+            java.srcDir 'src/railheadTest/java'
+            def compat = 'src/integrationTest/java/art/arcane/auramtechprogression/compat'
+            ['projectred', 'projecte', 'psionic', 'quantum', 'storagous', 'satiscraftory',
+             'thermal', 'forging', 'accounting'].each { family ->
+                java.srcDir "${compat}/${family}"
+            }
+            compileClasspath += owner.sourceSets.main.compileClasspath + owner.sourceSets.main.output
+        }
+        owner.tasks.register('techGameplayJar', Jar) {
+            from gameplay.output
+            archiveFileName = 'tech-gameplay-classes.jar'
+            destinationDirectory = owner.layout.buildDirectory.dir('playtest')
+            preserveFileTimestamps = false
+            reproducibleFileOrder = true
+        }
+        owner.reobf.create('techGameplayJar')
+    }
+}

@@ -23,6 +23,6 @@ abstract class ConsumeMixin {
         }
         var before = inv.getAvailableEmc();
         original.call(stack);
-        if (inv.getAvailableEmc().compareTo(before) > 0) EquivalenceProgress.burned(player, stack);
+        if (inv.getAvailableEmc().compareTo(before) > 0) EquivalenceProgress.burned(player);
     }
 }

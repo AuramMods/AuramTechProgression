@@ -25,6 +25,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -51,7 +52,7 @@ public final class ElectricianMeter {
                 || !METER.equals(ElectricianProgress.id(event.getItemStack()))) return;
         BlockPos pos = event.getPos();
         var level = player.serverLevel();
-        if (!level.hasChunkAt(pos) || !level.mayInteract(player, pos)) return;
+        if (!player.canReach(pos, 0) || !ElectricianControls.permitted(player, pos, false)) return;
 
         var blockState = level.getBlockState(pos);
         BlockEntity tile = level.getBlockEntity(pos);
@@ -69,7 +70,7 @@ public final class ElectricianMeter {
         }
         if (!ElectricianProgress.projectRed(id)) return;
 
-        int rank = ElectricianAdaptations.benefit(player, ElectricianAdaptations.Perk.SURVEY);
+        int rank = ElectricianAdaptations.at(player, ElectricianAdaptations.Perk.SURVEY, pos);
         Direction face = event.getFace() == null ? Direction.UP : event.getFace();
         List<Component> readings = measure(player, pos, face, tile, part, id, rank);
         if (readings.isEmpty()) return;
@@ -80,6 +81,10 @@ public final class ElectricianMeter {
             response.append(readings.get(i).copy().withStyle(ChatFormatting.WHITE));
         }
         player.sendSystemMessage(response);
+        if (rank >= 2 && part instanceof IConnectableFacePart wire && ModList.get().isLoaded("projectred_transmission")
+                && player.getOffhandItem().getItem() instanceof DyeItem dye) {
+            GridTrace.probe(player, wire, dye.getDyeColor(), rank >= 3 && player.isShiftKeyDown());
+        }
         event.setCancellationResult(InteractionResult.CONSUME);
         event.setCanceled(true);
     }
@@ -135,20 +140,29 @@ public final class ElectricianMeter {
                 && level.hasChunkAt(pos.relative(face))) {
             bundled = ProjectRedAPI.transmissionAPI.getBundledInput(level, pos, face);
         }
+        if (rank > 0 && ModList.get().isLoaded("projectred_transmission")
+                && part instanceof mrtjp.projectred.transmission.part.IBundledCablePart cable) bundled = cable.getBundledSignal();
         int channels = 0;
         if (bundled != null) {
             List<String> active = new ArrayList<>();
             for (int i = 0; i < bundled.length && i < 16; i++) {
                 int strength = bundled[i] & 255;
-                if (strength <= 0) continue;
-                channels++;
+                if (strength > 0) channels++;
                 if (rank > 0) active.add(net.minecraft.world.item.DyeColor.byId(i).getName().replace('_', ' ') + " " + strength);
             }
             readings.add(Component.translatable("auram.electrician.meter.channels", channels));
             if (!active.isEmpty()) readings.add(Component.literal(String.join(", ", active)));
         }
 
-        if (rank >= 2 && ModList.get().isLoaded("projectred_integration") && part instanceof GatePart gate) {
+        if (rank > 0 && part instanceof IConnectableFacePart flat) {
+            var sides = new ArrayList<String>();
+            for (int rotation = 0; rotation < 4; rotation++) {
+                if (flat.maskConnects(rotation)) sides.add(Direction.from3DDataValue(Rotation.rotateSide(mounting, rotation)).getName());
+            }
+            if (flat.maskConnectsCenter()) sides.add("center");
+            if (!sides.isEmpty()) readings.add(Component.literal("Wired: " + String.join(", ", sides)));
+        }
+        if (rank > 0 && ModList.get().isLoaded("projectred_integration") && part instanceof GatePart gate) {
             readings.add(Component.translatable("auram.electrician.meter.gate", Direction.from3DDataValue(gate.getSide()).getName(),
                     gate.getRotation() * 90, gate.shape(), Integer.toHexString(gate.getConnMap()).toUpperCase(Locale.ROOT)));
         }
@@ -160,10 +174,11 @@ public final class ElectricianMeter {
             var conductor = source.getConductor(face.ordinal());
             if (conductor != null) {
                 double voltage = conductor.getVoltage();
-                if (rank >= 3) {
+                if (rank > 0) {
                     readings.add(Component.translatable("auram.electrician.meter.conductor",
                             String.format(Locale.ROOT, "%.1f", voltage),
                             String.format(Locale.ROOT, "%.2f", conductor.getCurrent())));
+                    readings.add(Component.literal(String.format(Locale.ROOT, "%.2f W", voltage * conductor.getCurrent())));
                 }
                 if (path.equals("electrotine_generator") && voltage > 1.0) receipt(player, "power/generator");
                 if (module.equals("projectred_expansion") && path.equals("battery_box")
@@ -183,9 +198,8 @@ public final class ElectricianMeter {
                 receipt(player, commissioned);
             }
         }
-        if (module.equals("projectred_integration") || module.equals("projectred_transmission")
-                || part != null && module.equals("projectred_fabrication")) {
-            ElectricianProgress.work(player, "meter/circuit", 10, "diagnostics", 1, 12);
+        if (part instanceof IConnectableFacePart flat && (flat.getConnMap() & 0x10fff) != 0) {
+            ElectricianProgress.work(player, "meter/circuit", 10, "diagnostics", 0, 0);
             if (redstone > 0 || channels > 0 || wireStrength > 0) {
                 receipt(player, "signal/" + id);
             }

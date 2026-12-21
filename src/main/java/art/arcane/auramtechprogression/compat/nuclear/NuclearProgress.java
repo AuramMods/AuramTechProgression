@@ -6,6 +6,7 @@ import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
+import art.arcane.auram.weather.WeatherNetwork;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -54,7 +55,13 @@ public final class NuclearProgress {
 
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Nuclear",
-                "Control air, heat, electronics, tools, and automated PneumaticCraft work.", ICON, 0xE6A05D);
+                "Run nuclear machinery, track fallout and treat radiation exposure.", ICON, 0xE6A05D);
+        WeatherNetwork.installFalloutSurvey(player -> NuclearAdaptations.rank(player, NuclearAdaptations.Perk.SURVEY));
+        FieldMedic.install();
+        HotBrick.install();
+        ReactorBlueprint.install();
+        CleanRoom.install();
+        SurveyLine.install();
         CarriedGuideOpened.listen(NuclearProgress::isGuide, NuclearProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(NuclearProgress::tick);
@@ -87,7 +94,6 @@ public final class NuclearProgress {
     private static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
                 || player.tickCount % 20 != 0) return;
-        NuclearAdaptations.updateStride(player);
         if (!GameplaySkillXp.eligible(player) || enrollment == null) return;
         if (player.level().dimension() == WASTELAND && !has(player, "field/wasteland")) visit(player);
         var profile = AuramAdapt.profile(player);
@@ -134,7 +140,8 @@ public final class NuclearProgress {
         ResourceLocation id = itemId(event.getCrafting());
         if (isGuide(event.getCrafting())) {
             discover(player);
-        } else if ("nuclearcraft".equals(id.getNamespace()) && (has(player, "discovery") || STARTERS.contains(id.getPath()))) {
+        } else if ("nuclearcraft".equals(id.getNamespace()) && (has(player, "discovery") || STARTERS.contains(id.getPath())
+                || ReactorBlueprint.controller(event.getCrafting()))) {
             work(player, "made/" + id, 4, "fabrication", 1, 16);
         }
     }
@@ -151,7 +158,6 @@ public final class NuclearProgress {
     private static void travel(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (event.getTo() == WASTELAND) visit(player);
-        NuclearAdaptations.updateStride(player);
     }
 
     private static void visit(ServerPlayer player) {
@@ -173,6 +179,7 @@ public final class NuclearProgress {
     }
 
     static boolean qualifies(ServerPlayer player, String key) {
+        if (key.equals("assembly/blueprint")) return ReactorBlueprint.crafted(player);
         if (!key.startsWith("gear/")) {
             String criterion = NATIVE.get(key);
             return has(player, key) || (criterion != null && advancement(player, criterion));

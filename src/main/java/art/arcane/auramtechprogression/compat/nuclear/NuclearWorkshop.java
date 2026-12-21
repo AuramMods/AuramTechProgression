@@ -110,10 +110,15 @@ public final class NuclearWorkshop {
                 && player.distanceToSqr(machine.getBlockPos().getCenter()) <= 256 ? player : null;
     }
 
-    public static int cost(BlockEntity machine, NuclearAdaptations.Perk perk, int original) {
-        if (original <= 0) return original;
-        int percent = NuclearAdaptations.benefit(participant(machine, true), perk);
-        return NuclearAdaptations.scale(original, percent);
+    public static void running(BlockEntity machine) {
+        var claim = SUPPLIES.get(machine);
+        if (claim == null || claim.committed) return;
+        var player = participant(machine, true);
+        if (player == null) return;
+        claim.committed = true;
+        if (!NuclearProgress.has(player, "field/running")) {
+            NuclearProgress.work(player, "field/running", 8, "scrubber_start", 0, 0);
+        }
     }
 
     public static void paid(BlockEntity machine) {
@@ -141,14 +146,13 @@ public final class NuclearWorkshop {
         var old = SUPPLIES.get(furnace);
         if (old == null || duration <= 0) return duration;
         if (old.reserved) SUPPLIES.remove(furnace);
-        int adjusted = cost(furnace, NuclearAdaptations.Perk.FURNACE, duration);
         if (participant(furnace, true) != null) {
             old.committed = true;
             old.reserved = true;
             old.remaining = furnace.getItem(1);
             old.remainingCount = old.count - 1;
         }
-        return adjusted;
+        return duration;
     }
 
     public static void invalidate(BlockEntity machine) {

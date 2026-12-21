@@ -1,6 +1,5 @@
 package art.arcane.auramtechprogression.mixin.thermodynamics;
 
-import art.arcane.auramtechprogression.compat.thermal.ThermodynamicsAdaptations;
 import art.arcane.auramtechprogression.compat.thermal.ThermodynamicsProgress;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -28,8 +27,7 @@ abstract class PoweredToolMixin {
                                     BlockState target, BlockPos pos, LivingEntity actor) {
         if (simulate || !(actor instanceof ServerPlayer player) || !stack.isCorrectToolForDrops(target))
             return original.call(tool, held, requested, simulate);
-        int reduction = ThermodynamicsAdaptations.benefit(player, ThermodynamicsAdaptations.Perk.DRIVE);
-        int spent = original.call(tool, held, ThermodynamicsProgress.reduce(requested, reduction), false);
+        int spent = original.call(tool, held, requested, false);
         if (spent > 0) ThermodynamicsProgress.work(player, "tool/mined", ThermodynamicsProgress.Activity.TOOL);
         return spent;
     }

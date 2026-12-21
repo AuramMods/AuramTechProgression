@@ -58,6 +58,7 @@ public final class DraconicProgress {
                 ICON, 0xDA9B54);
         CarriedGuideOpened.listen(stack -> itemPath(stack).equals("info_tablet"), DraconicProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
+        bus.register(DraconicField.class);
         bus.addListener(DraconicProgress::login);
         bus.addListener(DraconicProgress::logout);
         bus.addListener(DraconicProgress::tick);

@@ -1,8 +1,6 @@
 package art.arcane.auramtechprogression.mixin.thermodynamics;
 
-import art.arcane.auramtechprogression.compat.thermal.ThermodynamicsAdaptations;
 import art.arcane.auramtechprogression.compat.thermal.ThermodynamicsProgress;
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -23,14 +21,6 @@ import java.util.Set;
 @Mixin(targets = "cofh.thermal.lib.common.block.entity.MachineBlockEntity", remap = false)
 abstract class MachineBatchMixin {
     @Unique private Set<String> auram$integrationOutputs;
-
-    @ModifyExpressionValue(method = "processStart", at = @At(value = "INVOKE",
-            target = "Lcofh/thermal/lib/util/recipes/internal/IMachineRecipe;getEnergy(Lcofh/thermal/lib/util/recipes/IMachineInventory;)I"))
-    private int auram$calibrateBatch(int energy) {
-        var player = ThermodynamicsProgress.operator((BlockEntity) (Object) this);
-        return ThermodynamicsProgress.reduce(energy,
-                ThermodynamicsAdaptations.benefit(player, ThermodynamicsAdaptations.Perk.PROCESS));
-    }
 
     @Inject(method = "processFinish", at = @At("HEAD"))
     private void auram$beginBatchReceipt(CallbackInfo ci) {

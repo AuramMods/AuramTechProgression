@@ -1,10 +1,8 @@
 package art.arcane.auramtechprogression.mixin.nuclear;
 
-import art.arcane.auramtechprogression.compat.nuclear.NuclearAdaptations;
 import art.arcane.auramtechprogression.compat.nuclear.NuclearWorkshop;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import nc.processor.RadiationScrubber;
 import nc.recipe.ScrubberRecipe;
 import net.minecraft.world.level.Level;
@@ -23,9 +21,9 @@ abstract class ScrubberMixin {
         return recipe;
     }
 
-    @WrapOperation(method = "process", at = @At(value = "INVOKE", target = "Lnc/recipe/ScrubberRecipe;power()I"))
-    private int auram$draw(ScrubberRecipe recipe, Operation<Integer> original) {
-        return NuclearWorkshop.cost((RadiationScrubber) (Object) this, NuclearAdaptations.Perk.SCRUBBER, original.call(recipe));
+    @Inject(method = "process", at = @At(value = "INVOKE", target = "Lnc/recipe/ScrubberRecipe;efficiency()D"))
+    private void auram$started(CallbackInfoReturnable<Boolean> callback) {
+        NuclearWorkshop.running((RadiationScrubber) (Object) this);
     }
 
     @Inject(method = "process", at = @At(value = "INVOKE", target = "Lnc/processor/RadiationScrubber;clearBatch()V"))

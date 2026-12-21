@@ -1,8 +1,6 @@
 package art.arcane.auramtechprogression.mixin.projecte.progression;
 
-import art.arcane.auramtechprogression.compat.projecte.EquivalenceAdaptations;
 import art.arcane.auramtechprogression.compat.projecte.EquivalenceProgress;
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Share;
@@ -18,14 +16,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(DMFurnaceBlockEntity.class)
 abstract class FurnaceMixin {
-    @ModifyReturnValue(method = "getItemBurnTime", at = @At("RETURN"), remap = false)
-    private int auram$solidFuelDuration(int duration) {
-        if (duration <= 0) return duration;
-        var machine = (DMFurnaceBlockEntity) (Object) this;
-        int rate = EquivalenceAdaptations.benefit(EquivalenceProgress.owner(machine), EquivalenceAdaptations.Perk.HEAT);
-        return (int) Math.min(Integer.MAX_VALUE, duration + (long) duration * rate / 100L);
-    }
-
     @WrapOperation(method = "smeltItem", remap = false, at = @At(value = "INVOKE", remap = false, target =
             "Lnet/minecraftforge/items/ItemHandlerHelper;insertItemStacked(Lnet/minecraftforge/items/IItemHandler;Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack auram$output(IItemHandler output, ItemStack result, boolean simulate, Operation<ItemStack> original,

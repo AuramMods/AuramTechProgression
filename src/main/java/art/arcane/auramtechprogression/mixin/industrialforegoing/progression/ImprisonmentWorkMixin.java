@@ -24,6 +24,10 @@ abstract class ImprisonmentWorkMixin {
                                         CallbackInfoReturnable<InteractionResult> result) {
         if (result.getReturnValue().consumesAction() && target.isRemoved()) {
             IndustrialistProgress.tool(player, "tools/capture", 14);
+            if (target instanceof net.minecraft.world.entity.animal.Animal animal && player instanceof net.minecraft.server.level.ServerPlayer actor) {
+                if (!IndustrialistProgress.has(actor, "tools/rescue_animal")) IndustrialistProgress.tool(actor, "tools/rescue_animal", 8);
+                art.arcane.auramtechprogression.compat.industrialforegoing.progression.RescueCapsule.captured(actor, animal, hand, stack);
+            }
         }
     }
 

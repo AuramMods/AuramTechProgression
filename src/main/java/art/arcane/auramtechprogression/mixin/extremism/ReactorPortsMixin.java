@@ -1,6 +1,10 @@
 package art.arcane.auramtechprogression.mixin.extremism;
 
 import art.arcane.auramtechprogression.compat.extremereactors.ExtremismProgress;
+import art.arcane.auramtechprogression.compat.extremereactors.IslandGrid;
+import it.zerono.mods.zerocore.base.multiblock.part.io.power.IPowerPort;
+import it.zerono.mods.zerocore.lib.data.WideAmount;
+import java.util.Collection;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -15,6 +19,12 @@ import java.util.stream.Stream;
 
 @Mixin(value = MultiblockReactor.class, remap = false)
 public abstract class ReactorPortsMixin {
+    @WrapOperation(method = "distributeEnergyEqually()V", at = @At(value = "INVOKE", target =
+            "Lit/zerono/mods/extremereactors/gamecontent/multiblock/reactor/MultiblockReactor;distributeEnergyEqually(Lit/zerono/mods/zerocore/lib/data/WideAmount;Ljava/util/Collection;)Lit/zerono/mods/zerocore/lib/data/WideAmount;"))
+    private WideAmount auram$critical(WideAmount amount, Collection<? extends IPowerPort> ports, Operation<WideAmount> original) {
+        return IslandGrid.supply((MultiblockReactor) (Object) this, amount, ports, original);
+    }
+
     @ModifyReturnValue(method = "refuelSolid", at = @At("RETURN"))
     private boolean auram$solidFuel(boolean accepted) {
         if (accepted) ExtremismProgress.machineWork(ExtremismProgress.operator(this),

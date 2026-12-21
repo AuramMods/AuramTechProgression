@@ -48,6 +48,7 @@ public final class ElectricianProgress {
         bus.addListener(EventPriority.LOWEST, ElectricianProgress::placedBlock);
         bus.addListener(EventPriority.LOWEST, ElectricianProgress::brokeOre);
         ElectricianMeter.install();
+        ElectricianControls.install();
     }
 
     public static void register(ContentRegistrar registrar) {
@@ -159,7 +160,7 @@ public final class ElectricianProgress {
         return player.getStats().getValue(Stats.ITEM_CRAFTED.get(item)) > 0;
     }
 
-    private static void discover(ServerPlayer player) {
+    public static void discover(ServerPlayer player) {
         remember(player, "discovery");
         if (enrollment == null) return;
         var profile = AuramAdapt.profile(player);

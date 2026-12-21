@@ -6,6 +6,7 @@ import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
+import blusunrize.immersiveengineering.api.IETags;
 import blusunrize.immersiveengineering.api.multiblocks.blocks.env.IMultiblockLevel;
 import blusunrize.immersiveengineering.api.multiblocks.blocks.logic.IMultiblockBE;
 import blusunrize.immersiveengineering.common.blocks.metal.ChargingStationBlockEntity;
@@ -18,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.MinecraftForge;
@@ -55,6 +57,15 @@ public final class EngineerProgress {
         bus.addListener(EngineerProgress::boughtSurveyMap);
         bus.addListener(EngineerProgress::tick);
         bus.addListener(EventPriority.LOWEST, EngineerProgress::placed);
+        bus.addListener(EventPriority.LOWEST, FieldKit::tap);
+        bus.addListener(EventPriority.LOWEST, TowMotor::hook);
+        bus.addListener(EventPriority.LOWEST, StormRailgun::impact);
+        bus.addListener(EventPriority.LOWEST, StormRailgun::hit);
+        bus.addListener(EventPriority.LOWEST, StormRailgun::strike);
+        bus.addListener(FieldKit::tick);
+        bus.addListener(FieldKit::leave);
+        bus.addListener((PlayerEvent.PlayerChangedDimensionEvent event) -> FieldKit.clear(event.getEntity()));
+        bus.addListener((PlayerEvent.Clone event) -> FieldKit.clear(event.getOriginal()));
     }
 
     public static void register(ContentRegistrar registrar) {
@@ -73,6 +84,12 @@ public final class EngineerProgress {
         remember(player, proof);
         GameplaySkillXp.first(player, SKILL, proof, proof, first);
         if (known && repeat > 0) GameplaySkillXp.repeated(player, SKILL, category, repeat, cap);
+    }
+
+    public static void coked(ServerPlayer owner, ItemStack output) {
+        if (owner == null) return;
+        if (output.is(IETags.coalCoke) || output.is(IETags.getItemTag(IETags.coalCokeBlock))) remember(owner, "work/coal_coke");
+        work(owner, "work/coke_oven", 12, "coking", 1, 14);
     }
 
     public static void establishOwner(BlockEntity machine, Player actor) {

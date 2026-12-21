@@ -1,6 +1,5 @@
 package art.arcane.auramtechprogression.mixin.thermodynamics;
 
-import art.arcane.auramtechprogression.compat.thermal.ThermodynamicsAdaptations;
 import art.arcane.auramtechprogression.compat.thermal.ThermodynamicsProgress;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -28,8 +27,7 @@ abstract class WateringCanMixin {
         if (!(context.getPlayer() instanceof ServerPlayer player)
                 || !ThermodynamicsProgress.wateringPlot(context.getLevel(), center, radius))
             return original.call(tool, stack, amount, action);
-        int benefit = ThermodynamicsAdaptations.benefit(player, ThermodynamicsAdaptations.Perk.WATER);
-        FluidStack paid = original.call(tool, stack, ThermodynamicsProgress.reduce(amount, benefit), action);
+        FluidStack paid = original.call(tool, stack, amount, action);
         if (!paid.isEmpty()) ThermodynamicsProgress.work(player, "water/crops", ThermodynamicsProgress.Activity.WATERING);
         return paid;
     }

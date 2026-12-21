@@ -20,7 +20,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
-import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -51,6 +50,7 @@ public final class EquivalenceProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Equivalence", "Learn matter, move EMC and master working alchemy.", ICON, 0xDF9387);
         var bus = MinecraftForge.EVENT_BUS;
+        Alchemy.install();
         bus.addListener(EquivalenceProgress::crafted);
         bus.addListener(EquivalenceProgress::tick);
         bus.addListener(EquivalenceProgress::opened);
@@ -174,19 +174,8 @@ public final class EquivalenceProgress {
                 && onceThisTick(player, "matter_break")) work(player, "field/mined/" + tool.getPath(), 7, "mining", 1, 12);
     }
 
-    public static void burned(ServerPlayer player, ItemStack input) {
-        int bonus = EquivalenceAdaptations.benefit(player, EquivalenceAdaptations.Perk.LEDGER);
+    public static void burned(ServerPlayer player) {
         work(player, "exchange/burn", 10, "burn", 1, 16);
-        if (bonus <= 0 || input.isEmpty()) return;
-        String receipt = "ledger/" + BuiltInRegistries.ITEM.getKey(input.getItem());
-        var state = state(player);
-        long time = player.server.overworld().getGameTime();
-        if (state.getBoolean(receipt) || state.contains("ledger_tick") && time - state.getLong("ledger_tick") < 20) return;
-        ExperienceOrb.award(player.serverLevel(), player.position(), bonus);
-        save(player, data -> {
-            data.putBoolean(receipt, true);
-            data.putLong("ledger_tick", time);
-        });
     }
 
     public static void work(ServerPlayer player, String proof, int first, String activity, int repeat, int cap) {
@@ -208,11 +197,11 @@ public final class EquivalenceProgress {
         return true;
     }
 
-    private static CompoundTag state(ServerPlayer player) {
+    static CompoundTag state(ServerPlayer player) {
         return player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(DATA);
     }
 
-    private static void save(ServerPlayer player, Consumer<CompoundTag> change) {
+    static void save(ServerPlayer player, Consumer<CompoundTag> change) {
         var root = player.getPersistentData();
         var persisted = root.getCompound(Player.PERSISTED_NBT_TAG);
         var data = persisted.getCompound(DATA);

@@ -5,15 +5,22 @@ import art.arcane.adapt.api.player.PlayerSection;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
+import mekanism.api.recipes.MekanismRecipe;
+import mekanism.api.recipes.MetallurgicInfuserRecipe;
+import mekanism.common.registries.MekanismItems;
+import mekanism.common.tags.MekanismTags;
 import mekanism.common.tile.base.TileEntityMekanism;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.Tags;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.minecraftforge.event.entity.player.AdvancementEvent;
@@ -52,6 +59,10 @@ public final class MekanistProgress {
         bus.addListener(MekanistProgress::onAdvancement);
         bus.addListener(MekanistProgress::onLogin);
         bus.addListener(MekanistProgress::onTick);
+        bus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, MekanistTools::tap);
+        bus.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> MekanistTools.clear(event.getEntity()));
+        bus.addListener((PlayerEvent.PlayerChangedDimensionEvent event) -> MekanistTools.clear(event.getEntity()));
+        bus.addListener((PlayerEvent.Clone event) -> MekanistTools.clear(event.getOriginal()));
     }
 
     public static void register(ContentRegistrar registrar) {
@@ -184,9 +195,20 @@ public final class MekanistProgress {
         }
     }
 
-    public static void completed(TileEntityMekanism tile, Machine machine, ResourceLocation recipe) {
+    private static boolean metal(ItemStack input) {
+        return input.is(Tags.Items.INGOTS) || input.is(MekanismTags.Items.ALLOYS)
+                || input.is(MekanismItems.ENRICHED_IRON.get()) || input.is(Items.NETHERITE_SCRAP)
+                || input.is(ItemTags.create(ResourceLocation.fromNamespaceAndPath("forge", "dusts/copper")));
+    }
+
+    public static void completed(TileEntityMekanism tile, Machine machine, MekanismRecipe work) {
         var player = owner(tile);
         if (!GameplaySkillXp.eligible(player)) return;
+        if (work instanceof MetallurgicInfuserRecipe infusion && !has(player, "work/infuse_metal")) {
+            var inputs = infusion.getItemInput().getRepresentations();
+            if (!inputs.isEmpty() && inputs.stream().allMatch(MekanistProgress::metal)) remember(player, "work/infuse_metal");
+        }
+        var recipe = work.getId();
         receipt(player, "work/" + machine.id, machine.id, machine.xp);
         if (CARBON.equals(recipe)) receipt(player, "work/carbon", "carbon", 12);
         if (STEEL.equals(recipe)) receipt(player, "work/steel", "steel", 18);
@@ -198,14 +220,16 @@ public final class MekanistProgress {
         var player = owner(tile);
         if (!GameplaySkillXp.eligible(player)) return;
         receipt(player, "work/miner", "survey", 24);
-        MekanistAdaptations.afterMining(player, tile);
         GameplaySkillXp.repeated(player, SKILL, "survey", 5, 75);
     }
 
     public static void inspected(ServerPlayer player, TileEntityMekanism tile) {
         if (!GameplaySkillXp.eligible(player) || owner(tile) != player) return;
         receipt(player, "work/service", "service", 8);
-        MekanistAdaptations.afterInspection(player);
+    }
+
+    static void collected(ServerPlayer player) {
+        receipt(player, "work/collected", "survey", 8);
     }
 
     private static void receipt(ServerPlayer player, String flag, String activity, int xp) {

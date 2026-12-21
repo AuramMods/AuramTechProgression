@@ -60,6 +60,7 @@ public final class ThermodynamicsProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Thermodynamics",
                 "Work with Thermal machines, fuels, fluid networks, cultivation, tools and rails.", ICON, 0xEBA15F);
+        ThermalControls.install();
         CarriedGuideOpened.listen(ThermodynamicsProgress::isGuide, ThermodynamicsProgress::readGuide);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(ThermodynamicsProgress::tick);
@@ -196,6 +197,7 @@ public final class ThermodynamicsProgress {
         var from = pos.offset(-radius, -2, -radius);
         var to = pos.offset(radius, 1, radius);
         for (var scan : BlockPos.betweenClosed(from, to)) {
+            if (!level.hasChunkAt(scan)) continue;
             var state = level.getBlockState(scan);
             if (state.getBlock() instanceof FarmBlock) state = level.getBlockState(scan.above());
             var key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
@@ -218,6 +220,7 @@ public final class ThermodynamicsProgress {
         var id = BuiltInRegistries.BLOCK.getKey(block.getBlockState().getBlock());
         work(player, "batch/" + id.getPath(), Activity.PROCESSING);
         mark(player, "batch/any");
+        if (id.equals(id("machine_chiller"))) ThermalControls.chill(block);
         for (String output : integrationOutputs) work(player, "integration/" + output, Activity.INTEGRATION);
     }
 
@@ -225,12 +228,13 @@ public final class ThermodynamicsProgress {
         return !stack.isEmpty() && INTEGRATIONS.contains(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
     }
 
-    public static void dynamo(BlockEntity block) {
+    public static void dynamo(BlockEntity block, int generated) {
         var player = operator(block);
         if (player == null) return;
         var key = BuiltInRegistries.BLOCK.getKey(block.getBlockState().getBlock());
         work(player, "generation/" + key.getPath(), Activity.GENERATION);
         mark(player, "generation/any");
+        ThermalControls.exhaust(block, generated);
     }
 
     public static void energyDuct(BlockEntity duct) {
@@ -244,12 +248,9 @@ public final class ThermodynamicsProgress {
         mark(player, "fluid/any");
     }
 
-    public static int reduce(int amount, int percent) {
-        return amount <= 0 || percent == 0 ? amount : Math.max(1, amount - (int) ((long) amount * percent / 100));
-    }
-
-    public static int increase(int amount, int percent) {
-        return (int) Math.min(Integer.MAX_VALUE, amount + (long) amount * percent / 100);
+    public static void discover(ServerPlayer player) {
+        mark(player, "discovery");
+        enroll(player);
     }
 
     private static void enroll(ServerPlayer player) {

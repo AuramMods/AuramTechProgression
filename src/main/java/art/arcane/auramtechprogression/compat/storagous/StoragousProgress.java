@@ -41,6 +41,7 @@ public final class StoragousProgress {
         AuramSkills.register(SKILL.getPath(), "Storagous",
                 "Build, operate, and automate Refined Storage networks.", ICON, 0x79BFE7);
         var bus = MinecraftForge.EVENT_BUS;
+        FieldKit.install();
         bus.addListener(StoragousProgress::crafted);
         bus.addListener(StoragousProgress::openedGrid);
         bus.addListener(StoragousProgress::tick);
@@ -60,7 +61,11 @@ public final class StoragousProgress {
                 || !(event.getContainer() instanceof GridContainerMenu menu)
                 || !(menu.getGrid() instanceof INetworkAwareGrid grid)) return;
         var network = grid.getNetwork();
-        if (network != null && network.canRun()) work(player, "network/view", 9, "network", 0, 0);
+        if (network != null && network.canRun()) {
+            work(player, "network/view", 9, "network", 0, 0);
+            if (grid instanceof com.refinedmods.refinedstorage.apiimpl.network.node.GridNetworkNode node)
+                FieldKit.dock(player, network, node.getPos());
+        }
     }
 
     private static void crafted(PlayerEvent.ItemCraftedEvent event) {
@@ -124,7 +129,7 @@ public final class StoragousProgress {
         discover(player);
         boolean known = has(player, proof);
         remember(player, proof);
-        GameplaySkillXp.first(player, SKILL, proof, proof, first);
+        if (first > 0) GameplaySkillXp.first(player, SKILL, proof, proof, first);
         if (known && repeat > 0) GameplaySkillXp.repeated(player, SKILL, category, repeat, cap);
     }
 
@@ -133,7 +138,7 @@ public final class StoragousProgress {
                 .getCompound(HISTORY).getBoolean(key);
     }
 
-    static boolean qualifies(ServerPlayer player, String key) {
+    public static boolean qualifies(ServerPlayer player, String key) {
         if (key.startsWith("addon/")) return ModList.get().isLoaded(key.substring(6));
         if (!key.startsWith("gear/")) return has(player, key);
         var id = id(key.substring(5));

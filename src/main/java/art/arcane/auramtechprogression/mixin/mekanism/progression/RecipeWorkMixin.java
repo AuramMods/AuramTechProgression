@@ -1,6 +1,9 @@
 package art.arcane.auramtechprogression.mixin.mekanism.progression;
 
-import art.arcane.auramtechprogression.compat.mekanism.MekanistAdaptations;
+import art.arcane.auramtechprogression.compat.mekanism.InfusionTap;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import mekanism.common.tile.factory.TileEntityMetallurgicInfuserFactory;
 import art.arcane.auramtechprogression.compat.mekanism.MekanistProgress;
 import mekanism.api.recipes.MekanismRecipe;
 import mekanism.api.recipes.cache.CachedRecipe;
@@ -17,6 +20,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(value = RecipeCacheLookupMonitor.class, remap = false)
 abstract class RecipeWorkMixin {
     @Shadow @Final private IRecipeLookupHandler<?> handler;
+    @Shadow @Final protected int cacheIndex;
+
+    @WrapMethod(method = "updateAndProcess()Z")
+    private boolean auram$lane(Operation<Boolean> original) {
+        return handler instanceof TileEntityMetallurgicInfuserFactory factory
+                ? InfusionTap.process(factory, cacheIndex, original::call) : original.call();
+    }
 
     @Inject(method = "createNewCachedRecipe", at = @At("RETURN"))
     private void auram$trackNativeWork(MekanismRecipe recipe, int index, CallbackInfoReturnable<CachedRecipe<?>> result) {
@@ -26,26 +36,9 @@ abstract class RecipeWorkMixin {
         if (machine == null) return;
         var access = (CachedWorkAccess) cache;
         var onFinish = access.auram$completion();
-        var id = recipe.getId();
         cache.setOnFinish(() -> {
             onFinish.run();
-            MekanistProgress.completed(tile, machine, id);
+            MekanistProgress.completed(tile, machine, recipe);
         });
-
-        switch (machine) {
-            case INFUSER -> {
-                var original = access.auram$energyPerTick();
-                access.auram$withEnergy(() -> MekanistAdaptations.infusingEnergy(tile, original.get()));
-            }
-            case ENRICHER -> {
-                var original = access.auram$recipeTicks();
-                cache.setRequiredTicks(() -> MekanistAdaptations.enrichingTicks(tile, original.getAsInt()));
-            }
-            case SEPARATOR -> {
-                var original = access.auram$baselineOperations();
-                cache.setBaselineMaxOperations(() -> MekanistAdaptations.separatingOperations(tile, original.getAsInt()));
-            }
-            default -> {}
-        }
     }
 }

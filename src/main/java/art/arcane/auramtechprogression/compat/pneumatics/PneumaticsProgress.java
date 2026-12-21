@@ -41,6 +41,12 @@ public final class PneumaticsProgress {
     private PneumaticsProgress() {}
 
     public static void install() {
+        CompressedVent.install();
+        PressurePrint.install();
+        BuddyHose.install();
+        AirChisel.install();
+        JetTurn.install();
+        RescueDrone.install();
         AuramSkills.register(SKILL.getPath(), "Pneumatics",
                 "Control air, heat, electronics, tools, and automated PneumaticCraft work.", ICON, 0xE6A05D);
         CarriedGuideOpened.listen(PneumaticsProgress::isGuide, PneumaticsProgress::discover);

@@ -1,8 +1,6 @@
 package art.arcane.auramtechprogression.mixin.storagous;
 
-import art.arcane.auramtechprogression.compat.storagous.StoragousAdaptations;
 import art.arcane.auramtechprogression.compat.storagous.StoragousProgress;
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.refinedmods.refinedstorage.api.network.INetwork;
@@ -17,14 +15,6 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(value = DiskManipulatorNetworkNode.class, remap = false)
 abstract class DiskManipulatorMixin {
-    @ModifyExpressionValue(method = "update", at = @At(value = "INVOKE",
-            target = "Lcom/refinedmods/refinedstorage/inventory/item/UpgradeItemHandler;getSpeed()I"))
-    private int auram$serviceCadence(int ticks) {
-        if (ticks <= 1) return ticks;
-        var player = StoragousProgress.owner((NetworkNode) (Object) this);
-        return StoragousAdaptations.shorter(ticks, StoragousAdaptations.benefit(player, StoragousAdaptations.Perk.DISK));
-    }
-
     @WrapOperation(method = "insertItemIntoNetwork", at = @At(value = "INVOKE",
             target = "Lcom/refinedmods/refinedstorage/api/network/INetwork;insertItem(Lnet/minecraft/world/item/ItemStack;ILcom/refinedmods/refinedstorage/api/util/Action;)Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack auram$itemMovedToNetwork(INetwork network, ItemStack stack, int count, Action action, Operation<ItemStack> original) {

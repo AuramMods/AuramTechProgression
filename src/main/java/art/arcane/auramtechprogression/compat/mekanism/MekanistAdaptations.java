@@ -11,137 +11,164 @@ import art.arcane.adapt.api.text.MessageBundle;
 import art.arcane.adapt.mod.platform.entity.ModPlayerRef;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.value.Id;
+import art.arcane.adapt.platform.value.Loc;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
+import art.arcane.auram.compat.adapt.LegacyUnlocks;
+import dev.ftb.mods.ftbchunks.api.FTBChunksAPI;
+import dev.ftb.mods.ftbchunks.api.Protection;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import mekanism.api.Upgrade;
-import mekanism.api.math.FloatingLong;
-import mekanism.common.tile.base.TileEntityMekanism;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.fml.ModList;
 
 public final class MekanistAdaptations {
     private static final Id SKILL = Id.parse(MekanistProgress.SKILL.toString());
 
-
     private MekanistAdaptations() {}
 
-    private enum Ability {
-        WINDING("low_loss_winding", "Low-Loss Winding", "metallurgic_infuser", "work/infuse",
-                "Complete a paid Metallurgic Infuser batch. Infusers and infusing factories you own use less energy.",
-                10, "%d%% less energy for infusing"),
-        FEED("screened_feed", "Screened Feed", "enrichment_chamber", "work/enrich",
-                "Complete a powered Enrichment Chamber batch. Your enrichment cycles need fewer powered ticks.",
-                12, "%d%% fewer enrichment ticks"),
-        MANIFOLD("parallel_manifold", "Parallel Manifold", "electrolytic_separator", "work/separate",
-                "Split a batch in your Electrolytic Separator. It can then process more operations with enough energy and tank room.",
-                1, "+%d possible separating operations per tick"),
-        SURVEY("survey_return", "Survey Return", "digital_miner", "work/miner",
-                "Collect a real Digital Miner result. Mining grants brief Haste near a Digital Miner you own.",
-                3, "%d seconds of Haste I within 16 blocks of an active Miner"),
-        BENCH("service_lamp", "Service Lamp", "configurator", "work/service",
-                "Use the Configurator to inspect a supported side on a machine you own. These inspections grant temporary Night Vision.",
-                15, "%d seconds of Night Vision after an inspection");
+    public enum Perk {
+        WINDING("low_loss_winding", "Infusion Tap", "metallurgic_infuser", "work/infuse_metal", "Finish a metal infusion.",
+                "Save leftover infusion in a Chemical Tank.",
+                "Tap your Infuser with an empty tank. Swap with a full tank and a spare empty one offhand. Hold sticks offhand to choose a factory lane by count.",
+                "Swap the buffer for a different infusion without dumping it.",
+                "Feed each factory lane from a separate tank in your pack. Tap again to unlink.",
+                "Uses the recipe\u2019s normal charge. Stay within 64 blocks. Turn factory sorting off."),
+        FEED("screened_feed", "Ore Passport", "enrichment_chamber", "work/enrich", "Run an Enrichment Chamber.",
+                "See which recipes turn your ore into ingots.",
+                "Hold ore offhand and tap your machine with paper.",
+                "Check your machines within eight blocks for missing gas, blocked slots or power problems.",
+                "Tap with a clock instead to send one recipe batch to the first machine on the longest working route. If blocked, try a shorter route.",
+                "Uses normal inputs and power."),
+        MANIFOLD("parallel_manifold", "Gas Bank", "electrolytic_separator", "work/separate", "Split fluid in an Electrolytic Separator.",
+                "Fill a portable Chemical Tank from a Separator outlet.",
+                "Tap your Separator with the tank. Hold a torch offhand for the right outlet. Tap any block with gear offhand to refill it. Dock with a lever offhand.",
+                "Refill compatible tools or breathing gear from the tank.",
+                "Return unused gas to the same Separator outlet.",
+                "Transfers only what fits. Repeat to move more."),
+        SURVEY("survey_return", "Miner's Stencil", "digital_miner", "work/collected", "Sneak and left-click your Digital Miner empty-handed to collect mined output.",
+                "Limit mining to a box between two corners.",
+                "Use a stick to tap your Miner, then two corners. Tap the Miner with paper offhand to erase.",
+                "Hold shears offhand to cut out a protected area inside the box.",
+                "Hold a solid filler block offhand to queue up to eight boxes. Stock the Miner with the matching fillers.",
+                "Uses normal mining power and one filler per replacement. Stay within 64 blocks. Reset and start a new search after edits."),
+        BENCH("service_lamp", "Chemical Lock", "configurator", "work/service", "Use a Configurator on the side of your machine without sneaking.",
+                "Locate a blocked connection on a Pressurized Tube.",
+                "Tap a Pressurized Tube with a Configurator.",
+                "Hold iron bars offhand to clamp or reopen just that tube.",
+                "Hold a compatible Chemical Tank offhand to drain the tube. It reopens when empty.",
+                "Transfers only what fits. Repeat to finish draining.");
 
-        final Id id;
-        final String name;
-        final Id item;
-        final String evidence;
-        final String description;
-        final int perRank;
-        final String rankText;
+        private final Id id;
+        private final String name;
+        private final Id item;
+        private final String proof;
+        private final String description;
+        private final String unlock;
+        private final String control;
+        private final String second;
+        private final String third;
+        private final String cost;
 
-        Ability(String path, String name, String item, String evidence, String description, int perRank, String rankText) {
-            this.id = Id.of("auram", "mekanist/" + path);
+        Perk(String path, String name, String item, String proof, String unlock, String description, String control, String second, String third, String cost) {
+            id = Id.of("auram", "mekanist/" + path);
             this.name = name;
             this.item = Id.of("mekanism", item);
-            this.evidence = evidence;
+            this.proof = proof;
             this.description = description;
-            this.perRank = perRank;
-            this.rankText = rankText;
+            this.unlock = "Unlock: " + unlock;
+            this.control = control;
+            this.second = second;
+            this.third = third;
+            this.cost = cost;
         }
     }
 
     static void register(ContentRegistrar registrar) {
         var messages = MessageBundle.builder();
-        for (var ability : Ability.values()) {
-            String key = "adaptation." + ability.id.path().replace('/', '.');
-            messages.message(key + ".name", ability.name);
-            messages.message(key + ".description", ability.description);
-            registrar.adaptation(SKILL, ability.id, () -> new MekanistPerk(ability));
+        for (Perk perk : Perk.values()) {
+            String key = "adaptation." + perk.id.path().replace('/', '.');
+            messages.message(key + ".name", perk.name);
+            messages.message(key + ".description", perk.description);
+            registrar.adaptation(SKILL, perk.id, () -> new MekanistPerk(perk));
         }
         registrar.messages(messages.build());
         registrar.listener(new Unlocks());
     }
 
-    private static int benefit(ServerPlayer player, Ability ability) {
-        if (!GameplaySkillXp.eligible(player) || !MekanistProgress.has(player, ability.evidence)) return 0;
+    public static int benefit(Player actor, Perk perk) {
+        if (!(actor instanceof ServerPlayer player) || !player.isAlive()
+                || !GameplaySkillXp.eligible(player) || !available(player, perk)) return 0;
         var profile = AuramAdapt.profile(player);
         if (profile == null || !AuramSkills.permits(profile, SKILL)) return 0;
-        return AdaptApi.content().adaptation(ability.id)
-                .map(perk -> Math.min(3, perk.getActiveLevel(profile.player())) * ability.perRank).orElse(0);
+        return AdaptApi.content().adaptation(perk.id).map(adaptation -> {
+            int active = adaptation.getActiveLevel(profile.player());
+            return Math.min(3, Math.min(active, profile.skill(SKILL).adaptations().getOrDefault(perk.id, 0)));
+        }).orElse(0);
     }
 
-    public static FloatingLong infusingEnergy(TileEntityMekanism tile, FloatingLong energy) {
-        int percent = benefit(MekanistProgress.owner(tile), Ability.WINDING);
-        return percent == 0 ? energy : energy.multiply((100 - percent) / 100.0);
+    private static boolean available(ServerPlayer player, Perk perk) {
+        return LegacyUnlocks.eligible(player, perk.id, MekanistProgress.has(player, perk.proof));
     }
 
-    public static int enrichingTicks(TileEntityMekanism tile, int ticks) {
-        int percent = benefit(MekanistProgress.owner(tile), Ability.FEED);
-        return Math.max(1, ticks - ticks * percent / 100);
+    static boolean access(ServerPlayer player, Perk perk, BlockPos pos) {
+        if (!player.blockPosition().closerThan(pos, 64)) return false;
+        var adaptation = AdaptApi.content().adaptation(perk.id).orElseThrow();
+        var profile = AuramAdapt.profile(player);
+        if (profile == null) return false;
+        var actor = profile.player();
+        var level = player.serverLevel();
+        boolean claims = ModList.get().isLoaded("ftbchunks");
+        return level.isInWorldBounds(pos) && level.hasChunkAt(pos) && level.getWorldBorder().isWithinBounds(pos)
+                && level.mayInteract(player, pos) && (!claims || Claims.allows(player, pos))
+                && adaptation.canInteract(actor, new Loc(actor.world(), pos.getX(), pos.getY(), pos.getZ()));
     }
 
-    public static int separatingOperations(TileEntityMekanism tile, int stock) {
-        int bonus = benefit(MekanistProgress.owner(tile), Ability.MANIFOLD);
-        return stock + Math.min(bonus, Math.max(0, (1 << Upgrade.SPEED.getMax()) - stock));
-    }
-
-    static void afterMining(ServerPlayer player, TileEntityMekanism tile) {
-        int seconds = benefit(player, Ability.SURVEY);
-        if (seconds == 0 || player.level() != tile.getLevel()
-                || player.distanceToSqr(Vec3.atCenterOf(tile.getBlockPos())) > 256) return;
-        var effect = player.getEffect(MobEffects.DIG_SPEED);
-        if (effect == null || (effect.getAmplifier() == 0 && effect.getDuration() < 20)) {
-            player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, seconds * 20, 0, false, false));
+    private static final class Claims {
+        static boolean allows(ServerPlayer player, BlockPos pos) {
+            var api = FTBChunksAPI.api();
+            return api.isManagerLoaded() && !api.getManager().shouldPreventInteraction(player, InteractionHand.MAIN_HAND,
+                    pos, Protection.EDIT_BLOCK, null);
         }
-    }
-
-    static void afterInspection(ServerPlayer player) {
-        int seconds = benefit(player, Ability.BENCH);
-        if (seconds > 0) player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, seconds * 20, 0, false, false));
     }
 
     public static final class Unlocks {
         @Handle
-        public void beforeLearn(AdaptationLearnEvent event) {
-            if (!SKILL.equals(event.skill()) || event.forced() || !(event.player() instanceof ModPlayerRef reference)) return;
-            for (var ability : Ability.values()) {
-                if (ability.id.equals(event.adaptation()) && !MekanistProgress.has(reference.handle(), ability.evidence)) {
+        public void onLearn(AdaptationLearnEvent event) {
+            if (!SKILL.equals(event.skill()) || event.forced()
+                    || !(event.player() instanceof ModPlayerRef reference)) return;
+            for (Perk perk : Perk.values()) {
+                if (!perk.id.equals(event.adaptation())) continue;
+                if (!available(reference.handle(), perk)) {
                     event.setCancelled(true);
-                    reference.handle().displayClientMessage(Component.literal(ability.description), true);
-                    return;
+                    reference.handle().displayClientMessage(Component.literal(perk.unlock), true);
                 }
+                return;
             }
         }
     }
 
     private static final class MekanistPerk extends SimpleAdaptation<RankedConfig> {
-        private final Ability ability;
+        private final Perk perk;
 
-        private MekanistPerk(Ability ability) {
-            super(ability.id);
-            this.ability = ability;
+        private MekanistPerk(Perk perk) {
+            super(perk.id);
+            this.perk = perk;
             registerConfiguration(RankedConfig.class);
-            setIcon(Icon.item(ability.item).sprite(Id.of("auram", "gui/adaptation/" + ability.id.path())));
+            setIcon(Icon.item(perk.item).sprite(Id.of("auram", "gui/adaptation/" + perk.id.path())));
         }
 
         @Override
         public void addStats(int level, StatLines lines) {
-            lines.addLore(ability.rankText.formatted(Math.max(1, Math.min(level, 3)) * ability.perRank));
+            lines.addLore(perk.description);
+            if (level >= 2) lines.addLore(perk.second);
+            if (level >= 3) lines.addLore(perk.third);
+            lines.addLore(perk.unlock);
+            lines.addLore("Sneak and left-click. " + perk.control);
+            lines.addLore(perk.cost);
         }
     }
 

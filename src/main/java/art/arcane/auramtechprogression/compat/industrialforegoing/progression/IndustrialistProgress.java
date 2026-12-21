@@ -95,6 +95,15 @@ public final class IndustrialistProgress {
         bus.addListener(IndustrialistProgress::crafted);
         bus.addListener(EventPriority.LOWEST, IndustrialistProgress::placed);
         bus.addListener(EventPriority.LOWEST, IndustrialistProgress::commission);
+        bus.addListener(EventPriority.LOWEST, FieldWorkshop::tap);
+        bus.addListener(EventPriority.LOWEST, FloatingFarm::plant);
+        bus.addListener(FieldRefinery::preserveCharge);
+        bus.addListener(EventPriority.LOWEST, HouseCall::placed);
+        bus.addListener(EventPriority.LOWEST, TunnelStride::breakBlock);
+        bus.addListener(FieldWorkshop::tick);
+        bus.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> FieldWorkshop.clear(event.getEntity()));
+        bus.addListener((PlayerEvent.PlayerChangedDimensionEvent event) -> FieldWorkshop.clear(event.getEntity()));
+        bus.addListener((PlayerEvent.Clone event) -> FieldWorkshop.clear(event.getOriginal()));
     }
 
     public static void register(ContentRegistrar registrar) {

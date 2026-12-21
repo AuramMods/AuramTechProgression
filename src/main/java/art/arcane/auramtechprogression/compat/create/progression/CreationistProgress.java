@@ -92,6 +92,11 @@ public final class CreationistProgress {
         bus.addListener(CreationistProgress::nativeAdvance);
         bus.addListener(EventPriority.LOWEST, CreationistProgress::placed);
         bus.addListener(EventPriority.LOWEST, CreationistProgress::commission);
+        bus.addListener(EventPriority.LOWEST, Railhead::select);
+        bus.addListener(EventPriority.HIGH, CreationistControls::wind);
+        bus.addListener(EventPriority.LOWEST, CreationistControls::use);
+        bus.addListener(EventPriority.LOWEST, BacktankBrake::use);
+        bus.addListener(Kickstart::tick);
     }
 
     public static void register(ContentRegistrar registrar) {
@@ -184,7 +189,8 @@ public final class CreationistProgress {
         if (!(event.getEntity() instanceof ServerPlayer player) || !GameplaySkillXp.eligible(player)
                 || event.getHand() != InteractionHand.MAIN_HAND || !player.isShiftKeyDown()
                 || !event.getItemStack().isEmpty() || !BuiltInRegistries.ITEM.getKey(player.getOffhandItem().getItem()).equals(ICON)
-                || event.getUseBlock() == Event.Result.DENY || !event.getLevel().mayInteract(player, event.getPos())) return;
+                || event.getUseBlock() == Event.Result.DENY || event.getUseItem() == Event.Result.DENY
+                || !player.canReach(event.getPos(), 0) || !Railhead.permitted(player, event.getPos(), false)) return;
         BlockEntity tile = event.getLevel().getBlockEntity(event.getPos());
         if (!(tile instanceof SmartBlockEntity) || blockPath(tile).isEmpty() || tile.getPersistentData().hasUUID(OWNER)) return;
         assignOwner(tile, player);

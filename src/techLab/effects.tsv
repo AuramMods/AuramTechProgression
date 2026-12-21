@@ -1,0 +1,49 @@
+T01	auram:networking/bus_scheduling	reserve;held stack	urgent;borrow	appbot:mana delivery;arseng:source delivery
+T01	auram:networking/cell_migration	preview	partition;cell stock	wireless session
+T01	auram:networking/signal_reach	order to inventory	chest delivery;exact station load	cannon delivery;paid bridge finished
+T01	auram:networking/assembler_tuning	stalled job	supply	route;provider received part
+T01	auram:networking/charge_control	bearing;duplicate bearing	triangulation	mark;skip marked
+T01	auram:networking/inscriber_efficiency	missing prints	dispatch	drive online
+T03	auram:draconic/fusion_timing	Wyvern Core	routed ingredients;native result	queue debit
+T03	auram:draconic/efficient_link	machine transfer	moving ally	field;disabled beam
+T03	auram:draconic/efficient_release	hanging arrow;ambush	mark	tripline;bow disabled
+T03	auram:draconic/shield_recovery	blast	impact shot	dome limit 4
+T03	auram:draconic/pearl_reserve	blink;return	fetch;return	pearl payment;companion
+T04	auram:enderneering/furnace_draft	one branch	charge reserve;off charge reserve	two restarts
+T04	auram:enderneering/crucible_control	diagnostic	delivery;return	sorting
+T04	auram:enderneering/balanced_rotor	route	color	repair;full storage
+T04	auram:enderneering/culture_clock	filled can	empty can	reserve waited;reserve activated
+T04	auram:enderneering/soul_impedance	ranged catch	returned vial	release
+T04	auram:enderneering/storm_timing	local launch 1;radius=3	local launch 2;radius=1;humidity=-1	local launch 3;radius=1;windX=0.8
+T05	auram:extremism/induction_trim	coast	spin trade	steam balance
+T05	auram:extremism/metered_fission	read	trend;heat alarm	rods
+T05	auram:extremism/mixer_calibration	pipe lock;disabled	full tank	leak isolation
+T05	auram:extremism/recovery_circuit	waste delivery	waste diversion	fuel delivery
+T05	auram:extremism/generator_winding	priority	shed	wait;restore
+T06	auram:engineer/line_surveyor	obstacle;sag	pull	trolley
+T06	auram:engineer/coking_practice	payment;signal light	reverse	chase
+T06	auram:engineer/glasshouse_timing	plant pair 1	plant pair 2	pantry full;plant pair 3
+T06	auram:engineer/survey_drill_economy	first sample pin and lore	map pins	wheel preview
+T06	auram:engineer/charge_controller	strike;electric damage 1	strike;electric damage 2	rod;disabled
+T06	auram:engineer/diesel_metering	tow cost;slope	tow cost;train	tow cost;lift
+T07	auram:industrialist/rubber_recovery	plug	sheet	door open;door closed
+T07	auram:industrialist/chamber_timing	stasis	send	no free treatment;heal
+T07	auram:industrialist/waterwise_beds	lift;bed preserved	paid transit	boat grew only when enabled;shared tank feed;full beds stop drawing
+T07	auram:industrialist/laser_economy	coal	iron	swap
+T07	auram:industrialist/diverse_brew	drain;tool power	machine power	workshop
+T07	auram:industrialist/freight_batching	call	sent back	swap once
+T07	auram:industrialist/charge_recovery	fluid stop;disabled	floor	sealed stairs
+T08	auram:integrator/circuit_survey	settings	trace	corrected output;live mutation;preview XP
+T08	auram:integrator/press_momentum	teach;pulse expiry	matched code;remote code at 2	remote code at 3
+T08	auram:integrator/resin_tempering	snapshot;compare	freeze on failure;retain frozen inputs	history cap
+T08	auram:integrator/frugal_drives	private pin	idle label;pin did not refresh	Reader travel;unpin
+T08	auram:integrator/timed_strokes	write card;promise:	multiple machines;promise:	restart job;manual cast
+T09	auram:mekanist/low_loss_winding	stored carbon	no spare;swap	factory results;lane debits;disabled lane
+T09	auram:mekanist/screened_feed	trace	gas and output stops	short route;short batch
+T09	auram:mekanist/parallel_manifold	bank balance	breathing rig	wrong dock;docked
+T09	auram:mekanist/survey_return	boundary	protected support	disabled miner;queue waits for dirt;next filler
+T09	auram:mekanist/service_lamp	closed side	isolate;gas split	recover trapped gas;rejoin without duplication
+T01	pair:851	bridge checklist ready;exact station load;cannon builder credited by placement;debit before proof;paid landing credits only owner;absent train waits;derailed train leaves;freight departed;cargo in motion;arrival at far station;pair:851 three paid blocks;no second station load
+T04	pair:852	local launch 3;radius=1;windX=0.8;Atmos drove pulley;Line Crew paid coil;midspan trolley;pair:852 rescued villager
+T05	pair:850	survey packet west;heat alarm;rods;independent plume after SCRAM;Upwind: west;pair:850 two upwind scrubbers removed
+T08	scene:880	working display;no live error;corrected output;live redstone reading;cached reading;offhand trace;live mutation;ordinary Wrench;real correction

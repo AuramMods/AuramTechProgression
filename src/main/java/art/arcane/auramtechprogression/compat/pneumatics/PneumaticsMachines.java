@@ -2,12 +2,13 @@ package art.arcane.auramtechprogression.compat.pneumatics;
 
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
 import me.desht.pneumaticcraft.api.PNCCapabilities;
-import me.desht.pneumaticcraft.api.tileentity.IAirHandler;
 import me.desht.pneumaticcraft.common.block.entity.ChargingStationBlockEntity;
 import me.desht.pneumaticcraft.common.block.entity.UVLightBoxBlockEntity;
 import me.desht.pneumaticcraft.common.inventory.AssemblyControllerMenu;
 import me.desht.pneumaticcraft.common.inventory.ChargingStationMenu;
 import me.desht.pneumaticcraft.common.inventory.UVLightBoxMenu;
+import me.desht.pneumaticcraft.common.item.AbstractAirCanisterItem;
+import me.desht.pneumaticcraft.common.item.PressurizableItem;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
@@ -55,33 +56,24 @@ public final class PneumaticsMachines {
     private static void loaded(ServerPlayer player, BlockEntity station, ItemStack before, int count, ItemStack after) {
         if (after == before && after.getCount() == count) return;
         INPUTS.remove(station);
-        if (count == 0 && after.getCount() == 1) INPUTS.put(station, new Input(player.getUUID(), after));
+        if (count == 0 && after.getCount() == 1) INPUTS.put(station, new Input(player.getUUID(), after,
+                station instanceof UVLightBoxBlockEntity ? UVLightBoxBlockEntity.getExposureProgress(after) : 0));
     }
 
     private static ItemStack board(UVLightBoxBlockEntity box) {
         return box.getPrimaryInventory().getStackInSlot(UVLightBoxBlockEntity.PCB_SLOT);
     }
 
-    public static int exposureInterval(UVLightBoxBlockEntity box, int ticks) {
-        var player = contributor(box, board(box));
-        return PneumaticsAdaptations.scale(ticks, PneumaticsAdaptations.benefit(player, PneumaticsAdaptations.Perk.UV));
-    }
-
     public static void expose(UVLightBoxBlockEntity box, Runnable original) {
         var input = board(box);
         var player = contributor(box, input);
+        var claim = player == null ? null : INPUTS.get(box);
         original.run();
-        if (player != null && board(box).isEmpty() && UVLightBoxBlockEntity.getExposureProgress(input) > 0) {
+        if (claim != null && board(box).isEmpty() && UVLightBoxBlockEntity.getExposureProgress(input) > claim.start) {
             INPUTS.remove(box);
+            PneumaticsProgress.work(player, "circuit/printed", 0, "photolithography", 0, 0);
             PneumaticsProgress.work(player, "circuit/exposed", 14, "photolithography", 3, 26);
         }
-    }
-
-    public static int chargeLimit(ChargingStationBlockEntity station, IAirHandler target, int rate) {
-        var stack = station.getChargingStack();
-        var player = contributor(station, stack);
-        if (player == null || stack.getCapability(PNCCapabilities.AIR_HANDLER_ITEM_CAPABILITY).orElse(null) != target) return rate;
-        return PneumaticsAdaptations.scale(rate, PneumaticsAdaptations.benefit(player, PneumaticsAdaptations.Perk.COUPLER));
     }
 
     public static void charge(ChargingStationBlockEntity station, Runnable original) {
@@ -94,6 +86,9 @@ public final class PneumaticsMachines {
         if (air != null && air.getAir() > before && station.getChargingStack() == stack) {
             claim.paid = true;
             PneumaticsProgress.work(player, "air/charged_item", 12, "charging", 2, 20);
+            if (stack.getItem() instanceof PressurizableItem && !(stack.getItem() instanceof AbstractAirCanisterItem)) {
+                PneumaticsProgress.work(player, "air/charged_tool", 0, "charging", 0, 0);
+            }
         }
     }
 
@@ -115,11 +110,13 @@ public final class PneumaticsMachines {
     private static final class Input {
         private final UUID owner;
         private final ItemStack stack;
+        private final int start;
         private boolean paid;
 
-        private Input(UUID owner, ItemStack stack) {
+        private Input(UUID owner, ItemStack stack, int start) {
             this.owner = owner;
             this.stack = stack;
+            this.start = start;
         }
     }
 }

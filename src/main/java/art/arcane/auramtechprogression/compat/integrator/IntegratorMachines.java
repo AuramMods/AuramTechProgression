@@ -6,6 +6,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.fluids.FluidStack;
+import org.cyclops.integrateddynamics.RegistryEntries;
 import org.cyclops.integrateddynamics.blockentity.BlockEntityDryingBasin;
 import org.cyclops.integrateddynamics.blockentity.BlockEntityMechanicalDryingBasin;
 import org.cyclops.integrateddynamics.blockentity.BlockEntityMechanicalSqueezer;
@@ -25,6 +26,7 @@ public final class IntegratorMachines {
     public static void landed(Player actor, BlockEntitySqueezer press) {
         if (actor instanceof ServerPlayer player && GameplaySkillXp.eligible(player) && press.getCurrentRecipe().isPresent()) {
             claim(player, press, press.getInventory().getItem(0), FluidStack.EMPTY);
+            if (!IntegratorProgress.has(player, "press/landing")) IntegratorProgress.work(player, "press/landing", 5, "pressing", 0, 0);
         }
     }
 
@@ -75,13 +77,8 @@ public final class IntegratorMachines {
         return contributor(basin, basin.getInventory().getItem(0), basin.getTank().getFluid());
     }
 
-    public static int manualDuration(BlockEntityDryingBasin basin, int duration) {
-        int percent = IntegratorAdaptations.benefit(manualBasinContributor(basin), IntegratorAdaptations.Perk.RESIN);
-        return scale(duration, percent);
-    }
-
     public static void manualCasted(BlockEntityDryingBasin basin, ServerPlayer player) {
-        INPUTS.remove(basin);
+        completed(basin, player);
         ItemStack output = basin.getInventory().getItem(0);
         if (output.isEmpty()) BASIN_OUTPUTS.remove(basin);
         else BASIN_OUTPUTS.put(basin, output);
@@ -103,25 +100,20 @@ public final class IntegratorMachines {
         return contributor(machine, item, fluid);
     }
 
-    public static int poweredEnergy(BlockEntityMechanicalMachine<?, ?> machine, int rate) {
-        int percent = IntegratorAdaptations.benefit(poweredContributor(machine), IntegratorAdaptations.Perk.DRIVES);
-        return scale(rate, percent);
-    }
-
-    public static int poweredDuration(BlockEntityMechanicalMachine<?, ?> machine, int duration) {
-        int percent = IntegratorAdaptations.benefit(poweredContributor(machine), IntegratorAdaptations.Perk.STROKES);
-        return scale(duration, percent);
-    }
-
     public static void poweredFinished(BlockEntityMechanicalMachine<?, ?> machine, ServerPlayer player) {
-        INPUTS.remove(machine);
+        completed(machine, player);
         if (player == null) return;
         String proof = machine instanceof BlockEntityMechanicalSqueezer ? "batch/powered_press" : "batch/powered_basin";
         IntegratorProgress.work(player, proof, 16, "powered", 3, 32);
     }
 
-    private static int scale(int value, int percent) {
-        return value <= 0 || percent <= 0 ? value : (int) ((value * (long) percent + 99) / 100);
+    private static void completed(BlockEntity machine, ServerPlayer player) {
+        var input = INPUTS.remove(machine);
+        if (player != null && input != null && input.fluidCopy.getFluid() == RegistryEntries.FLUID_MENRIL_RESIN
+                && !IntegratorProgress.has(player, "cast/menril")) {
+            IntegratorProgress.work(player, "cast/menril", 8, "drying", 0, 0);
+        }
+        BatchPromise.finished(machine);
     }
 
     private static void claim(ServerPlayer player, BlockEntity station, ItemStack item, FluidStack fluid) {

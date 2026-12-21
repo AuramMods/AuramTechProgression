@@ -1,12 +1,13 @@
 package art.arcane.auramtechprogression.compat.projectred;
 
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
+import mrtjp.projectred.api.IScrewdriver;
+import mrtjp.projectred.expansion.item.IRechargableBattery;
 import mrtjp.projectred.fabrication.editor.EditorDataUtils;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
@@ -34,7 +35,7 @@ public final class ElectricianWorkshop {
         return new MenuAction(inventory, before, station);
     }
 
-    public static void afterClick(ServerPlayer player, MenuAction action, ClickType type) {
+    public static void afterClick(ServerPlayer player, MenuAction action) {
         if (action == null) return;
         var station = action.station;
         var inventory = action.inventory;
@@ -51,16 +52,18 @@ public final class ElectricianWorkshop {
                     clear(inventory, slot);
                 }
             }
-            if (type != ClickType.THROW && type != ClickType.CLONE && !before.isEmpty()
-                    && (!same || before.getCount() > after.getCount())) {
-                collect(player, station, slot, before);
-            }
         }
     }
 
-    private static void collect(ServerPlayer player, Station station, int slot, ItemStack result) {
-        String receipt = station.receipt(slot);
-        if (receipt == null) return;
+    public static void fabricate(BlockEntity tile, Container inventory, Runnable finish) {
+        Station station = Station.of(tile);
+        ServerPlayer player = station == null ? null : operator(tile, inventory, station.firstSource, false);
+        boolean empty = player != null && inventory.getItem(station.output).isEmpty();
+        finish.run();
+        if (empty) collect(player, station, inventory.getItem(station.output));
+    }
+
+    private static void collect(ServerPlayer player, Station station, ItemStack result) {
         var id = ElectricianProgress.id(result);
         if (!id.getNamespace().equals("projectred_fabrication") || result.getTag() == null) return;
         boolean valid = switch (station) {
@@ -70,7 +73,7 @@ public final class ElectricianWorkshop {
             default -> false;
         };
         if (valid && EditorDataUtils.canFabricate(result.getTag())) {
-            ElectricianProgress.work(player, receipt, 18, "fabrication", 3, 45);
+            ElectricianProgress.work(player, station.receipt, 18, "fabrication", 3, 45);
         }
     }
 
@@ -98,7 +101,9 @@ public final class ElectricianWorkshop {
         var stack = inventory.getItem(slot);
         Claim[] claims = CLAIMS.get(inventory);
         if (claims != null) claims[slot] = stack.isEmpty() ? null : new Claim(player.getUUID(), stack, stack.copy());
-        ElectricianProgress.work(player, "charge/transferred", 15, "charging", 0, 0);
+        if (stack.getItem() instanceof IRechargableBattery || stack.getItem() instanceof IScrewdriver) {
+            ElectricianProgress.work(player, "charge/transferred", 15, "charging", 0, 0);
+        }
     }
 
     public static void commissioned(BlockEntity tile, String key) {
@@ -149,8 +154,5 @@ public final class ElectricianWorkshop {
             return slot >= firstSource && slot <= lastSource;
         }
 
-        String receipt(int slot) {
-            return slot == output ? receipt : null;
-        }
     }
 }

@@ -76,6 +76,7 @@ public final class ForgingProgress {
         AuramSkills.register(SKILL.getPath(), "Forging", "Build and maintain your tools, work the molten metals, and explore the slimewilds.",
                 ICON, 0xDF8756);
         CarriedGuideOpened.listen(stack -> MANUALS.contains(nativeItem(stack)), ForgingProgress::discover);
+        ForgeField.install();
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(ForgingProgress::heldBook);
         bus.addListener(ForgingProgress::crafted);
@@ -96,7 +97,7 @@ public final class ForgingProgress {
         return ResourceLocation.fromNamespaceAndPath(MOD, path);
     }
 
-    private static String nativeItem(ItemStack stack) {
+    static String nativeItem(ItemStack stack) {
         var id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         return MOD.equals(id.getNamespace()) ? id.getPath() : "";
     }
@@ -208,12 +209,15 @@ public final class ForgingProgress {
     }
 
     private static void equipmentMade(ServerPlayer player, ItemStack output) {
+        if (plate(output)) remember(player, "gear/made_plate");
         if (output.is(TinkerTags.Items.ARMOR)) record(player, plate(output) ? "gear/plate" : "gear/armor", 16);
         if (output.is(TinkerTags.Items.STAFFS)) record(player, "gear/staff", 17);
         if (output.is(TinkerTags.Items.RANGED)) record(player, "gear/ranged", 14);
     }
 
-    public static void cast(ServerPlayer player, ResourceLocation recipe, ItemStack output) {
+    public static void cast(ServerPlayer player, ResourceLocation recipe, ItemStack output, boolean metal) {
+        if (metal && output.getItem() instanceof slimeknights.tconstruct.library.tools.part.IToolPart) remember(player, "cast/metal_part");
+        if (plate(output)) remember(player, "gear/made_plate");
         record(player, "cast/finished", 17);
         if (MOD.equals(recipe.getNamespace()) && recipe.getPath().startsWith("smeltery/casts/gold/")) {
             record(player, "cast/gold", 12);
@@ -234,7 +238,6 @@ public final class ForgingProgress {
         record(player, "field/harvest", 12);
         if (stack.is(TinkerTags.Items.BROAD_TOOLS)) record(player, "field/broad", 15);
         repeat(player, "harvest", 2, 60);
-        ForgingAdaptations.afterHarvest(player);
     }
 
     public static void repair(ServerPlayer player) {
@@ -245,6 +248,7 @@ public final class ForgingProgress {
     public static void shot(LivingEntity shooter, Projectile projectile) {
         if (shooter instanceof ServerPlayer player && GameplaySkillXp.eligible(player)) {
             projectile.getPersistentData().putUUID(LAUNCHED, player.getUUID());
+            if (!(projectile instanceof ThrownTool)) ForgeField.shot(player, projectile);
         }
     }
 
@@ -274,6 +278,7 @@ public final class ForgingProgress {
         if (source.getEntity() instanceof ServerPlayer player && event.getEntity() instanceof Enemy) {
             if (source.getDirectEntity() instanceof Projectile projectile && projectile.getPersistentData().hasUUID(LAUNCHED)
                     && player.getUUID().equals(projectile.getPersistentData().getUUID(LAUNCHED))) {
+                if (!(projectile instanceof ThrownTool)) remember(player, "field/bow");
                 record(player, "field/ranged", 15);
                 if (projectile instanceof ThrownTool) record(player, "field/throw", 14);
                 repeat(player, "ranged", 3, 45);
@@ -285,10 +290,6 @@ public final class ForgingProgress {
         }
 
         if (!(event.getEntity() instanceof ServerPlayer player) || !GameplaySkillXp.eligible(player)) return;
-        if (source.is(DamageTypeTags.IS_FALL) && TRAVEL_BOOTS.contains(nativeItem(player.getItemBySlot(EquipmentSlot.FEET)))) {
-            record(player, "travel/landing", 12);
-            event.setAmount(ForgingAdaptations.landing(player, event.getAmount()));
-        }
         boolean physical = source.is(DamageTypeTags.IS_PROJECTILE) || source.getDirectEntity() instanceof LivingEntity;
         if (physical && !source.is(DamageTypeTags.BYPASSES_ARMOR)) {
             if (source.getEntity() instanceof Enemy) {
@@ -300,8 +301,15 @@ public final class ForgingProgress {
                     }
                 }
             }
-            event.setAmount(ForgingAdaptations.plate(player, event.getAmount()));
         }
+    }
+
+    static boolean boots(ItemStack stack) {
+        return TRAVEL_BOOTS.contains(nativeItem(stack)) && !ToolDamageUtil.isBroken(stack);
+    }
+
+    static void landed(ServerPlayer player) {
+        record(player, "travel/landing", 12);
     }
 
     static boolean plate(ItemStack stack) {

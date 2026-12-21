@@ -56,6 +56,10 @@ public final class ExtremismProgress {
         bus.addListener(ExtremismProgress::crafted);
         bus.addListener(ExtremismProgress::smelted);
         bus.addListener(EventPriority.LOWEST, ExtremismProgress::placed);
+        bus.addListener(EventPriority.LOWEST, PlantControls::tap);
+        bus.addListener(EventPriority.LOWEST, PlantControls::emergency);
+        bus.addListener(PlantControls::tick);
+        bus.addListener(PlantControls::leave);
     }
 
     public static void register(ContentRegistrar registrar) {
@@ -138,7 +142,7 @@ public final class ExtremismProgress {
         }
     }
 
-    private static void bind(ServerPlayer player, BlockEntity part) {
+    static void bind(ServerPlayer player, BlockEntity part) {
         if (part != null && isController(part)) {
             part.getPersistentData().putUUID(OWNER, player.getUUID());
             part.setChanged();

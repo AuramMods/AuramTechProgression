@@ -1,6 +1,5 @@
 package art.arcane.auramtechprogression.mixin.storagous;
 
-import art.arcane.auramtechprogression.compat.storagous.StoragousAdaptations;
 import art.arcane.auramtechprogression.compat.storagous.StoragousProgress;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -25,8 +24,7 @@ abstract class WirelessBatteryMixin {
         if (simulate || energy <= 0 || !(((INetworkItem) (Object) this).getPlayer() instanceof ServerPlayer player)) {
             return original.call(storage, energy, simulate);
         }
-        int percent = StoragousAdaptations.benefit(player, StoragousAdaptations.Perk.BATTERY);
-        int paid = original.call(storage, StoragousAdaptations.shorter(energy, percent), false);
+        int paid = original.call(storage, energy, false);
         if (paid > 0) StoragousProgress.work(player, "wireless/paid", 12, "wireless_work", 1, 16);
         return paid;
     }

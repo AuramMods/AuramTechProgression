@@ -1,10 +1,9 @@
 package art.arcane.auramtechprogression.mixin.engineer;
 
-import art.arcane.auramtechprogression.compat.engineer.EngineerAdaptations;
 import art.arcane.auramtechprogression.compat.engineer.EngineerProgress;
+import art.arcane.auramtechprogression.compat.engineer.SeedLibrary;
 import blusunrize.immersiveengineering.api.energy.MutableEnergyStorage;
 import blusunrize.immersiveengineering.common.blocks.metal.ClocheBlockEntity;
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.world.entity.player.Player;
@@ -18,12 +17,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class ClocheWorkMixin {
     @Shadow private float growth;
 
-    @ModifyExpressionValue(method = "tickServer", at = @At(value = "INVOKE", target = "Ljava/lang/Double;doubleValue()D"))
-    private double auram$growthPerPaidTick(double growthRate) {
-        var cloche = (ClocheBlockEntity) (Object) this;
-        int bonus = EngineerAdaptations.benefit(EngineerProgress.owner(cloche), EngineerAdaptations.Perk.CLOCHE);
-        return bonus == 0 ? growthRate : growthRate * (1 + bonus / 100.0);
-    }
 
     @WrapOperation(method = "tickServer", at = @At(value = "INVOKE",
             target = "Lblusunrize/immersiveengineering/api/energy/MutableEnergyStorage;extractEnergy(IZ)I", ordinal = 1))
@@ -33,6 +26,7 @@ abstract class ClocheWorkMixin {
         if (paid == request && growth == 0) {
             var owner = EngineerProgress.owner((ClocheBlockEntity) (Object) this);
             EngineerProgress.work(owner, "work/cloche", 12, "cloche", 1, 14);
+            SeedLibrary.harvest(owner, (ClocheBlockEntity) (Object) this);
         }
         return paid;
     }

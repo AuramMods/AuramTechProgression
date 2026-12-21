@@ -59,6 +59,10 @@ public final class EnderProgress {
                 ICON, 0x69B867);
         CarriedGuideOpened.listen(EnderProgress::guide, EnderProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
+        bus.addListener(EventPriority.LOWEST, EnderTools::tap);
+        bus.addListener(EventPriority.LOWEST, LongShot::throwVial);
+        bus.addListener(EnderTools::tick);
+        bus.addListener(EnderTools::leave);
         bus.addListener(EnderProgress::onEquipmentChanged);
         bus.addListener(EnderProgress::onCraft);
         bus.addListener(EnderProgress::onPickup);
@@ -204,6 +208,11 @@ public final class EnderProgress {
         if (owner == null) return null;
         var player = level.getServer().getPlayerList().getPlayer(owner);
         return GameplaySkillXp.eligible(player) ? player : null;
+    }
+
+    static void mark(BlockEntity machine, String proof) {
+        var player = owner(machine);
+        if (player != null) remember(player, proof);
     }
 
     public static void completed(BlockEntity machine, ResourceLocation recipe) {

@@ -1,13 +1,12 @@
 package art.arcane.auramtechprogression.mixin.psionic;
 
-import art.arcane.auramtechprogression.compat.psionic.PsionicAdaptations;
+import art.arcane.auramtechprogression.compat.psionic.MovingGeometry;
 import art.arcane.auramtechprogression.compat.psionic.PsionicSpells;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -26,17 +25,11 @@ abstract class ConjureWorkMixin {
                                          SpellContext context, Number time) {
         boolean placed = original.call(level, pos, player, state);
         if (placed) {
+            MovingGeometry.remember(context, pos, state, time);
             PsionicSpells.completed(context, state.getValue(BlockConjured.LIGHT) ? "construct/light" : "construct/block", 14, true);
             if (time != null && time.intValue() > 0) PsionicSpells.completed(context, "construct/timed", 10, true);
         }
         return placed;
     }
 
-    @WrapOperation(method = CAST, at = {
-            @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;scheduleTick(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;I)V"),
-            @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;m_186460_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;I)V")
-    }, require = 1)
-    private static void auram$expire(Level level, BlockPos pos, Block block, int time, Operation<Void> original, SpellContext context) {
-        original.call(level, pos, block, PsionicAdaptations.constructLifetime(context.caster, time));
-    }
 }

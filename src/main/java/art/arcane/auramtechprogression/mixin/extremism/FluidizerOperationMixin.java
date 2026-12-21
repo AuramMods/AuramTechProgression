@@ -1,7 +1,10 @@
 package art.arcane.auramtechprogression.mixin.extremism;
 
-import art.arcane.auramtechprogression.compat.extremereactors.ExtremismAdaptations;
 import art.arcane.auramtechprogression.compat.extremereactors.ExtremismProgress;
+import art.arcane.auramtechprogression.compat.extremereactors.CoolantReserve;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import org.spongepowered.asm.mixin.Unique;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -17,20 +20,19 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(value = MultiblockFluidizer.class, remap = false)
 public abstract class FluidizerOperationMixin {
     @Shadow @Final private FluidTank _outputTank;
+    @Unique private IFluidHandler auram$output;
+
+    @ModifyReturnValue(method = "getFluidHandler", at = @At("RETURN"))
+    private IFluidHandler auram$reserve(IFluidHandler original) {
+        if (auram$output == null) auram$output = CoolantReserve.protect((MultiblockFluidizer) (Object) this, original, _outputTank);
+        return auram$output;
+    }
 
     @ModifyExpressionValue(method = "canProcessRecipe", at = @At(value = "INVOKE",
             target = "Ljava/lang/Integer;intValue()I"))
     private int auram$requiredFee(int base, IFluidizerRecipe recipe) {
-        long required = (long) auram$baseFee(base) * recipe.getEnergyUsageMultiplier();
+        long required = (long) base * recipe.getEnergyUsageMultiplier();
         return (int) Math.min(Integer.MAX_VALUE, required);
-    }
-
-    @ModifyExpressionValue(method = "onRecipeTickProcessed", at = @At(value = "INVOKE",
-            target = "Ljava/lang/Integer;intValue()I"))
-    private int auram$baseFee(int base) {
-        if (base <= 0) return base;
-        int discount = ExtremismAdaptations.benefit(ExtremismProgress.operator(this), ExtremismAdaptations.Perk.MIXING);
-        return Math.max(1, base - discount);
     }
 
     @WrapMethod(method = "updateServer")
@@ -41,6 +43,7 @@ public abstract class FluidizerOperationMixin {
         int before = _outputTank.getFluidAmount();
         boolean changed = original.call();
         if (_outputTank.getFluidAmount() > before) {
+            CoolantReserve.produced(machine, _outputTank, _outputTank.getFluidAmount() - before);
             var key = BuiltInRegistries.FLUID.getKey(_outputTank.getFluid().getFluid());
             var type = machine.getRecipeType();
             switch (type) {

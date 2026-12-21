@@ -11,14 +11,14 @@ import art.arcane.adapt.api.text.MessageBundle;
 import art.arcane.adapt.mod.platform.entity.ModPlayerRef;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.value.Id;
+import art.arcane.adapt.platform.value.Loc;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
+import art.arcane.auram.compat.adapt.LegacyUnlocks;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.BlockPos;
 
 public final class QuantumAdaptations {
     private static final Id SKILL = Id.parse(QuantumProgress.SKILL.toString());
@@ -26,37 +26,48 @@ public final class QuantumAdaptations {
     private QuantumAdaptations() {}
 
     public enum Perk {
-        MINE("luminous_prospecting", "Luminous Prospecting", "quantum_ore", "mine/luminous",
-                "Mine Quantum Ore with a tool that releases experience.", "Quantum Ore drops %d more ordinary Minecraft experience", 1, 2, 3),
-        IMPRINT("imprint_recovery", "Imprint Recovery", "observation_essence", "imprint",
-                "Craft a programmed observer-dependent or quantum block.", "Recover an essence on %d%% of completed face imprints", 30, 60, 90),
-        PAIR("resonant_pairing", "Resonant Pairing", "entanglement_essence", "pair",
-                "Craft a matched pair of qBlocks or Quantum Computers.", "Recover the essence on %d%% of completed pairs", 20, 40, 60),
-        ICE("ice_salvage", "Ice Salvage", "coolant_cell", "coolant/refill",
-                "Refill a worn Coolant Cell with Blue Ice.", "Recover Blue Ice on %d%% of completed refills", 20, 40, 60),
-        COOLANT("cryogenic_recovery", "Cryogenic Recovery", "quantum_computer", "swap/cargo",
-                "Energize stations and exchange actual cargo blocks.", "Preserve a charge on %d%% of completed cargo swaps", 20, 40, 60);
+        MINE("luminous_prospecting", "Blind Spot", "quantum_ore", "mine/luminous", "Mine Quantum Ore.",
+                "Sneak-use with Observation Essence offhand. Scans do not collapse blocks.",
+                "Sneak-use a compass on a block to preview up to 8 unobserved qBlocks within 6 blocks.",
+                "Use paper on a qBlock to mark your angle. Repeat to remove it.",
+                "Sneak-use an empty map on a block to trace a path to your marks. Watch their faces as you walk."),
+        IMPRINT("imprint_recovery", "Schrödinger's Workshop", "observation_essence", "imprint", "Program a block.",
+                "Sneak-use with Observation Essence offhand. Other observers keep their view.",
+                "Use a book on a qBlock to read the programmed side you touched.",
+                "Use a clock on a face you're watching to hold it for 10 seconds after you look away.",
+                "Hold up to 16 faces. Sneak-use string on a block to release them together. The next observation can change them."),
+        PAIR("resonant_pairing", "Twin Witness", "entanglement_essence", "pair", "Make an entangled pair.",
+                "Sneak-use with Observation Essence offhand. Keep both ends loaded and within 32 blocks.",
+                "Use a glass pane on a paired block to see which ends are watched.",
+                "Use a bell there to ring once when both ends clear.",
+                "Use a repeater to queue your viewing angle for the next clear moment. Wait up to a minute."),
+        ICE("ice_salvage", "Cold Chain", "coolant_cell", "coolant/refill", "Refill a worn Coolant Cell.",
+                "Sneak-use items on a paired Quantum Computer with Observation Essence offhand. Keep both stations loaded.",
+                "Use Blue Ice to enable refills. Repeat to stop. Stay within 8 blocks. Each empty cell takes 1 Blue Ice from inventory.",
+                "Use a gold nugget to save the last charge for an incoming load on an empty platform.",
+                "Use a redstone torch to warn the far station and block a departure without coolant for the return."),
+        COOLANT("cryogenic_recovery", "Freight Shadow", "quantum_computer", "swap/cargo", "Exchange actual cargo at paired stations.",
+                "Sneak-use with Observation Essence offhand. Stay within eight blocks of your station.",
+                "Use a chest to compare both cargo platforms.",
+                "Use a tripwire hook to seal both loads. Changes stop your swap. Repeat to unseal.",
+                "Use a hopper to request a return shipment once your platform is empty. Costs one charge. Wait up to a minute.");
 
-        private final Id id;
+        final Id id;
         private final String name;
         private final Id item;
-        private final String proof;
+        final String proof;
         private final String description;
-        private final String lore;
-        private final int[] benefits;
+        private final String unlock;
+        private final String[] ranks;
 
-        Perk(String path, String name, String item, String proof, String description, String lore, int... benefits) {
+        Perk(String path, String name, String item, String proof, String unlock, String description, String... ranks) {
             id = Id.of("auram", "quantum/" + path);
             this.name = name;
-            this.item = Id.of(QuantumProgress.MOD, item);
+            this.item = Id.of("qcraft", item);
             this.proof = proof;
             this.description = description;
-            this.lore = lore;
-            this.benefits = benefits;
-        }
-
-        private int atRank(int rank) {
-            return rank <= 0 ? 0 : benefits[Math.min(rank, benefits.length) - 1];
+            this.unlock = "Unlock: " + unlock;
+            this.ranks = ranks;
         }
     }
 
@@ -72,35 +83,27 @@ public final class QuantumAdaptations {
         registrar.listener(new Unlocks());
     }
 
-    public static int benefit(Player actor, Perk perk) {
-        if (!(actor instanceof ServerPlayer player) || !GameplaySkillXp.eligible(player) || !available(player, perk)) return 0;
+    static int rank(ServerPlayer player, Perk perk) {
+        if (!GameplaySkillXp.eligible(player) || !player.isAlive() || !player.mayBuild() || !available(player, perk)) return 0;
         var profile = AuramAdapt.profile(player);
         if (profile == null || !AuramSkills.permits(profile, SKILL)) return 0;
+        int learned = profile.skill(SKILL).adaptations().getOrDefault(perk.id, 0);
         return AdaptApi.content().adaptation(perk.id)
-                .map(adaptation -> perk.atRank(adaptation.getActiveLevel(profile.player()))).orElse(0);
+                .map(adaptation -> Math.min(Math.min(3, learned), adaptation.getActiveLevel(profile.player()))).orElse(0);
     }
 
-    public static boolean retainCharge(ServerPlayer player) {
-        return recovered(player, Perk.COOLANT);
-    }
-
-    static void refund(ServerPlayer player, Perk perk, Item item) {
-        if (!recovered(player, perk)) return;
-        var refund = new ItemStack(item);
-        if (!player.getInventory().add(refund)) player.drop(refund, false);
-    }
-
-    private static boolean recovered(ServerPlayer player, Perk perk) {
-        return QuantumProgress.recoverResource(player, perk.id.path(), benefit(player, perk));
+    static boolean permits(ServerPlayer player, Perk perk, int required, BlockPos pos, boolean edit) {
+        if (!pos.closerToCenterThan(player.position(), edit ? 32 : 72) || !QuantumControls.permitted(player, pos, edit)
+                || rank(player, perk) < required) return false;
+        var ref = AuramAdapt.profile(player).player();
+        var target = new Loc(ref.world(), pos.getX(), pos.getY(), pos.getZ());
+        return AdaptApi.content().adaptation(perk.id).map(power -> power.getActiveInteractLevel(ref, target) >= required
+                && (!edit || power.getActiveBlockPlaceLevel(ref, target) >= required
+                && power.getActiveBlockBreakLevel(ref, target) >= required)).orElse(false);
     }
 
     private static boolean available(ServerPlayer player, Perk perk) {
-        return switch (perk) {
-            case IMPRINT -> QuantumProgress.has(player, "imprint/observer_dependent_block")
-                    || QuantumProgress.has(player, "imprint/quantum_block");
-            case PAIR -> QuantumProgress.has(player, "pair/qblock") || QuantumProgress.has(player, "pair/computer");
-            default -> QuantumProgress.has(player, perk.proof);
-        };
+        return LegacyUnlocks.eligible(player, perk.id, QuantumProgress.qualifies(player, perk.proof));
     }
 
     public static final class Unlocks {
@@ -112,7 +115,7 @@ public final class QuantumAdaptations {
                 if (!perk.id.equals(event.adaptation())) continue;
                 if (!available(reference.handle(), perk)) {
                     event.setCancelled(true);
-                    reference.handle().displayClientMessage(Component.literal(perk.description), true);
+                    reference.handle().displayClientMessage(Component.literal(perk.unlock), true);
                 }
                 return;
             }
@@ -131,7 +134,10 @@ public final class QuantumAdaptations {
 
         @Override
         public void addStats(int level, StatLines lines) {
-            lines.addLore(perk.lore.formatted(perk.atRank(Math.max(1, level))));
+            lines.addLore(perk.unlock);
+            for (int index = 0; index < Math.max(1, Math.min(3, level)); index++) {
+                lines.addLore("I".repeat(index + 1) + ": " + perk.ranks[index]);
+            }
         }
     }
 

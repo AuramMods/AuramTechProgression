@@ -1,0 +1,10 @@
+plugins { id 'java' }
+layout.buildDirectory.set(file(System.getenv('LAB_RESULTS') + '/junit-build'))
+repositories { mavenCentral() }
+dependencies { testImplementation 'junit:junit:4.13.2' }
+test {
+    workingDir = projectDir.parentFile
+    reports.junitXml.outputLocation.set(file(System.getenv('LAB_RESULTS') + '/xml'))
+    testLogging { events 'failed'; exceptionFormat 'full'; showStandardStreams true }
+    outputs.upToDateWhen { false }
+}

@@ -1,16 +1,18 @@
 package art.arcane.auramtechprogression.mixin.tomsstorage.progression;
 
-import art.arcane.auramtechprogression.compat.accounting.AccountingAdaptations;
+import art.arcane.auramtechprogression.compat.accounting.StockOrder;
 import art.arcane.auramtechprogression.compat.accounting.AccountingProgress;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.tom.storagemod.tile.BasicInventoryHopperBlockEntity;
+import com.tom.storagemod.util.ItemPredicate;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.items.IItemHandler;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = BasicInventoryHopperBlockEntity.class, remap = false)
 abstract class DispatchHopperMixin {
@@ -26,8 +28,20 @@ abstract class DispatchHopperMixin {
         return remainder;
     }
 
-    @ModifyConstant(method = "update", constant = @Constant(intValue = 10, ordinal = 1))
-    private int auram$transferCooldown(int ticks) {
-        return AccountingAdaptations.dispatchCooldown((BasicInventoryHopperBlockEntity) (Object) this, ticks);
+    @Shadow private int cooldown;
+    @Shadow private ItemPredicate filterPred;
+
+    @Inject(method = "update", at = @At("HEAD"), cancellable = true)
+    private void auram$pack(CallbackInfo callback) {
+        var hopper = (BasicInventoryHopperBlockEntity) (Object) this;
+        if (!StockOrder.controlled(hopper)) return;
+        callback.cancel();
+        if (cooldown > 0) cooldown--;
+        else if (StockOrder.step(hopper, filterPred)) cooldown = 10;
+    }
+
+    @Inject(method = "setFilter", at = @At("HEAD"))
+    private void auram$resume(ItemStack filter, CallbackInfo callback) {
+        StockOrder.release((BasicInventoryHopperBlockEntity) (Object) this);
     }
 }

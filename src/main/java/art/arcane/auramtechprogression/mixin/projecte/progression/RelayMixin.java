@@ -1,6 +1,5 @@
 package art.arcane.auramtechprogression.mixin.projecte.progression;
 
-import art.arcane.auramtechprogression.compat.projecte.EquivalenceAdaptations;
 import art.arcane.auramtechprogression.compat.projecte.EquivalenceProgress;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -20,9 +19,7 @@ abstract class RelayMixin {
                                        Operation<Long> original, ItemStack charging, RelayMK1BlockEntity machine) {
         if (!(stack.getItem() instanceof KleinStar) || !action.execute()) return original.call(holder, stack, amount, action);
         var owner = EquivalenceProgress.owner(machine);
-        int bonus = EquivalenceAdaptations.benefit(owner, EquivalenceAdaptations.Perk.KLEIN);
-        long limit = bonus == 0 ? amount : Math.min(machine.getStoredEmc(), amount + amount * bonus / 100);
-        long inserted = original.call(holder, stack, limit, action);
+        long inserted = original.call(holder, stack, amount, action);
         if (inserted > 0) EquivalenceProgress.work(owner, "relay/charge_klein", 11, "relay", 1, 12);
         return inserted;
     }

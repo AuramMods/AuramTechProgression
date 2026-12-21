@@ -1,6 +1,6 @@
 package art.arcane.auramtechprogression.mixin.create.progression;
 
-import art.arcane.auramtechprogression.compat.create.progression.CreationistAdaptations;
+import art.arcane.auramtechprogression.compat.create.progression.BacktankBrake;
 import art.arcane.auramtechprogression.compat.create.progression.CreationistProgress;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -19,8 +19,8 @@ abstract class BacktankWorkMixin {
             return;
         }
         float before = BacktankUtil.getAir(tank);
-        original.call(user, tank, CreationistAdaptations.airCharge(player, amount));
-        if (BacktankUtil.getAir(tank) < before) {
+        original.call(user, tank, amount);
+        if (!BacktankBrake.venting(player) && BacktankUtil.getAir(tank) < before) {
             CreationistProgress.work(player, "gear/air", 16, 1, 24);
         }
     }

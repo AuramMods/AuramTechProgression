@@ -1,6 +1,7 @@
 package art.arcane.auramtechprogression.mixin.optimization;
 
 import art.arcane.auramtechprogression.compat.satiscraftory.OptimizationProgress;
+import art.arcane.auramtechprogression.compat.satiscraftory.Traffic;
 import art.arcane.satiscraftory.block.SplitterBlock;
 import art.arcane.satiscraftory.block.entity.SmartSplitterBlockEntity;
 import art.arcane.satiscraftory.block.entity.SplitterBlockEntity;
@@ -17,6 +18,12 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(SplitterBlockEntity.class)
 abstract class SplitterMixin {
+    @WrapOperation(method = "tickServer", remap = false, at = @At(value = "INVOKE", remap = false, target =
+            "Lart/arcane/satiscraftory/block/entity/SplitterBlockEntity;matchesOutput(Lnet/minecraft/core/Direction;Lnet/minecraft/world/item/ItemStack;Z)Z"))
+    private boolean auram$lane(SplitterBlockEntity splitter, Direction side, ItemStack stack, boolean overflow, Operation<Boolean> original) {
+        return original.call(splitter, side, stack, overflow) && Traffic.allow(splitter, side, overflow);
+    }
+
     @WrapOperation(method = "tickServer", remap = false, at = @At(value = "INVOKE", ordinal = 1, remap = false, target =
             "Lart/arcane/satiscraftory/block/entity/ItemTransfers;insert(Lnet/minecraftforge/items/IItemHandler;Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack auram$accepted(IItemHandler inventory, ItemStack single, boolean simulate, Operation<ItemStack> original,
@@ -26,6 +33,7 @@ abstract class SplitterMixin {
             var router = (SplitterBlockEntity) (Object) this;
             var owner = OptimizationProgress.owner(router);
             if (router instanceof SmartSplitterBlockEntity smart) {
+                Traffic.accepted(smart);
                 OptimizationProgress.work(owner, "route/smart", 11, "routing", 1, 16);
                 var input = smart.getBlockState().getValue(SplitterBlock.INPUT_FACING);
                 var lane = SplitterOutput.fromDirection(input, output);

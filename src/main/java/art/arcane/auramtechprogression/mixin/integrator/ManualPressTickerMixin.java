@@ -1,6 +1,7 @@
 package art.arcane.auramtechprogression.mixin.integrator;
 
 import art.arcane.auramtechprogression.compat.integrator.IntegratorMachines;
+import art.arcane.auramtechprogression.compat.integrator.FootSwitch;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.core.BlockPos;
@@ -15,6 +16,7 @@ abstract class ManualPressTickerMixin {
     private void auram$press(Level level, BlockPos pos, BlockState state, BlockEntitySqueezer press, Operation<Void> original) {
         var player = IntegratorMachines.pressContributor(press);
         original.call(level, pos, state, press);
+        FootSwitch.tick(press);
         if (player != null && press.getInventory().getItem(0).isEmpty()) {
             IntegratorMachines.manualPressed(press, player);
         }

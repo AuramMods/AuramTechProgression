@@ -1,6 +1,5 @@
 package art.arcane.auramtechprogression.mixin.create.progression;
 
-import art.arcane.auramtechprogression.compat.create.progression.CreationistAdaptations;
 import art.arcane.auramtechprogression.compat.create.progression.CreationistProgress;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -22,9 +21,6 @@ abstract class SpoutWorkMixin {
         int charged = before - fluid.getAmount();
         if (!level.isClientSide && !result.isEmpty() && charged > 0) {
             var tile = (SpoutBlockEntity) (Object) this;
-            int refund = CreationistAdaptations.spoutRefund(tile, charged);
-            // FluidStack retains the fluid and its tag after shrinking to zero.
-            if (refund > 0) fluid.setAmount(before - charged + refund);
             CreationistProgress.work(tile, "fluid/fill", 16, 2, 34);
         }
         return result;

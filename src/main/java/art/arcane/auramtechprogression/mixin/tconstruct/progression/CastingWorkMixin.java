@@ -5,6 +5,8 @@ import art.arcane.auram.compat.adapt.GameplaySkillXp;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraftforge.fluids.FluidStack;
+import slimeknights.tconstruct.common.TinkerTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -31,11 +33,13 @@ abstract class CastingWorkMixin {
     @Unique private static final String AURAM_CAST = "auramForgingCast";
     @Unique private ItemStack auram$cooled = ItemStack.EMPTY;
     @Unique private ResourceLocation auram$castRecipe;
+    @Unique private boolean auram$metal;
     @Unique private boolean auram$swappingSlots;
 
     @Inject(method = "serverTick", at = @At(value = "INVOKE",
             target = "Lslimeknights/tconstruct/smeltery/block/entity/CastingBlockEntity;reset()V"))
-    private void auram$rememberCooled(Level world, BlockPos pos, CallbackInfo ci, @Local ItemStack result) {
+    private void auram$rememberCooled(Level world, BlockPos pos, CallbackInfo ci, @Local ItemStack result, @Local FluidStack melt) {
+        auram$metal = melt.getFluid().is(TinkerTags.Fluids.METAL_TOOLTIPS);
         auram$cooled = result;
         auram$castRecipe = currentRecipe.getId();
         ((CastingBlockEntity) (Object) this).setChanged();
@@ -54,7 +58,7 @@ abstract class CastingWorkMixin {
         if (actor instanceof ServerPlayer player && GameplaySkillXp.eligible(player)) {
             ItemStack earned = stack.copy();
             original.call(actor, stack, preferredSlot);
-            ForgingProgress.cast(player, recipe, earned);
+            ForgingProgress.cast(player, recipe, earned, auram$metal);
         } else {
             original.call(actor, stack, preferredSlot);
         }
@@ -90,6 +94,7 @@ abstract class CastingWorkMixin {
         var receipt = new CompoundTag();
         receipt.putByte("slot", (byte) slot);
         receipt.putString("recipe", auram$castRecipe.toString());
+        receipt.putBoolean("metal", auram$metal);
         tag.put(AURAM_CAST, receipt);
     }
 
@@ -102,6 +107,7 @@ abstract class CastingWorkMixin {
         int slot = receipt.getByte("slot");
         if (slot != INPUT && slot != OUTPUT) return;
         auram$cooled = ((CastingBlockEntity) (Object) this).getItem(slot);
+        auram$metal = receipt.getBoolean("metal");
         auram$castRecipe = ResourceLocation.tryParse(receipt.getString("recipe"));
     }
 }

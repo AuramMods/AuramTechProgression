@@ -24,7 +24,7 @@ abstract class OrientableBlockMixin {
         var result = original.call(state, level, pos, actor, hand, hit);
         if (screwdriver && actor instanceof ServerPlayer player && result.consumesAction()
                 && !state.equals(level.getBlockState(pos))) {
-            ElectricianProgress.work(player, "tool/adjusted", 10, "adjustment", 1, 12);
+            ElectricianProgress.work(player, "tool/oriented", 10, "adjustment", 1, 12);
         }
         return result;
     }

@@ -1,6 +1,5 @@
 package art.arcane.auramtechprogression.mixin.pneumatics;
 
-import art.arcane.auramtechprogression.compat.pneumatics.PneumaticsAdaptations;
 import art.arcane.auramtechprogression.compat.pneumatics.PneumaticsEquipment;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -19,7 +18,7 @@ abstract class JackhammerCostMixin {
     private void auram$pay(IAirHandlerItem handler, int change, Operation<Void> original,
                           @Local(argsOnly = true, ordinal = 0) Player actor, @Local(argsOnly = true) BlockPos pos) {
         int before = handler.getAir();
-        original.call(handler, PneumaticsEquipment.drain(actor, PneumaticsAdaptations.Perk.DRILL, change));
+        original.call(handler, change);
         PneumaticsEquipment.drillPaid(actor, pos, before, handler.getAir());
     }
 }

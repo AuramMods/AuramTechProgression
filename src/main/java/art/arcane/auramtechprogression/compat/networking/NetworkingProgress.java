@@ -55,6 +55,16 @@ public final class NetworkingProgress {
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(NetworkingProgress::crafted);
         bus.addListener(NetworkingProgress::tick);
+        bus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, NetworkingTools::tap);
+        bus.addListener(NetworkingTools::tick);
+        bus.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) {
+                PriorityFreight.clear(player);
+                CraftRescue.clear(player);
+                WorkOrder.clear(player);
+                PrintRun.clear(player);
+            }
+        });
     }
 
     public static void register(ContentRegistrar registrar) {

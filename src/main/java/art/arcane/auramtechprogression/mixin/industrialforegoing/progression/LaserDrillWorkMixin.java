@@ -1,6 +1,5 @@
 package art.arcane.auramtechprogression.mixin.industrialforegoing.progression;
 
-import art.arcane.auramtechprogression.compat.industrialforegoing.progression.IndustrialistAdaptations;
 import art.arcane.auramtechprogression.compat.industrialforegoing.progression.IndustrialistProgress;
 import com.buuz135.industrial.block.resourceproduction.tile.LaserDrillTile;
 import com.buuz135.industrial.block.tile.IndustrialWorkingTile;
@@ -16,7 +15,6 @@ abstract class LaserDrillWorkMixin {
         if (cost <= 0) return result;
         var drill = (LaserDrillTile) (Object) this;
         IndustrialistProgress.work(drill, "laser/pulse", 14, 1, 22);
-        int adjusted = IndustrialistAdaptations.laserCost(drill, cost);
-        return adjusted == cost ? result : drill.new WorkAction(result.getWorkAmount(), adjusted);
+        return result;
     }
 }

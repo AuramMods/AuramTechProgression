@@ -1,6 +1,7 @@
 package art.arcane.auramtechprogression.mixin.tomsstorage.progression;
 
 import art.arcane.auramtechprogression.compat.accounting.AccountingProgress;
+import art.arcane.auramtechprogression.compat.accounting.PostingSlip;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.tom.storagemod.gui.StorageTerminalMenu;
@@ -45,10 +46,12 @@ abstract class StorageLedgerMixin extends AbstractContainerMenu {
         ItemStack cursor = getCarried();
         int before = cursor.getCount();
         ItemStack type = cursor.copyWithCount(1);
+        var slip = PostingSlip.before(pinv.player, te, type);
         original.call(clicked, action, modifier);
         ItemStack current = getCarried();
         int delta = current.getCount() - before;
         AccountingProgress.transfer(pinv.player, delta < 0 ? type : current, Math.abs(delta), delta < 0);
+        if (delta < 0 && slip != null) slip.commit(-delta);
     }
 
     @WrapMethod(method = "quickMoveStack", remap = true)
@@ -60,8 +63,10 @@ abstract class StorageLedgerMixin extends AbstractContainerMenu {
         ItemStack before = slot.getItem();
         int count = before.getCount();
         ItemStack type = before.copyWithCount(1);
+        var slip = PostingSlip.before(player, te, type);
         ItemStack result = original.call(player, index);
         AccountingProgress.transfer(player, type, count - slot.getItem().getCount(), true);
+        if (slip != null) slip.commit(count - slot.getItem().getCount());
         return result;
     }
 

@@ -1,6 +1,5 @@
 package art.arcane.auramtechprogression.mixin.projecte.progression;
 
-import art.arcane.auramtechprogression.compat.projecte.EquivalenceAdaptations;
 import art.arcane.auramtechprogression.compat.projecte.EquivalenceProgress;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -29,13 +28,11 @@ abstract class RepairMixin {
         player.getCapability(ForgeCapabilities.ITEM_HANDLER).ifPresent(inv -> auram$recordDamage(inv, damage));
         auram$recordDamage(PlayerHelper.getCurios(player), damage);
         original.call(actor);
-        int bonus = EquivalenceAdaptations.benefit(player, EquivalenceAdaptations.Perk.REPAIR);
         boolean repaired = false;
         for (var entry : damage.entrySet()) {
             var stack = entry.getKey();
             if (stack.getDamageValue() >= entry.getValue()) continue;
             repaired = true;
-            if (bonus > 0) stack.setDamageValue(Math.max(0, stack.getDamageValue() - bonus));
         }
         if (repaired) EquivalenceProgress.work(player, "repair/action", 10, "repair", 1, 10);
     }

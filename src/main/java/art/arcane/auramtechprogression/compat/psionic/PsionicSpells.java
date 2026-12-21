@@ -31,6 +31,7 @@ public final class PsionicSpells {
     }
 
     public static void pieceCompleted(SpellContext context, SpellPiece piece, Object result) {
+        if (context.customData.containsKey("auram:prepared")) return;
         if (piece.registryKey == null || !piece.registryKey.getNamespace().equals("psi")) return;
         String name = piece.registryKey.getPath();
         if (name.equals("trick_debug") || name.equals("trick_debug_spamless")) {
@@ -43,6 +44,7 @@ public final class PsionicSpells {
     }
 
     public static void completed(SpellContext context, String milestone, int first, boolean paidEffect) {
+        if (context.customData.containsKey("auram:prepared")) return;
         if (!(context.caster instanceof ServerPlayer player) || !GameplaySkillXp.eligible(player)
                 || context.focalPoint == null || context.focalPoint.level() != player.level()) return;
 
